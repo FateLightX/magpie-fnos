@@ -195,8 +195,8 @@
     var bun = deps.bun || {};
     var binary = deps.binary || {};
 
-    $('panelVersion').textContent = 'v' + (panel.version || '1.0.1');
-    $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie-dashboard';
+    $('panelVersion').textContent = 'v' + (panel.version || '1.0.2');
+    $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie';
 
     var health = magpie.health || 'stopped';
     var pill = $('statusPill');
@@ -317,15 +317,21 @@
     );
 
     var fnos = update.fnos || {};
+    var currentPackage = fnos.current ||
+      (state.status && state.status.magpie && state.status.magpie.package_version) || '';
     if (fnos.latest) {
       if (fnos.has_update === true) {
         setStatusTag($('fnosTag'), '有新版', 'amber');
         $('fnosMain').textContent = 'v' + fnos.latest;
-        $('fnosSub').textContent = '发现 fnOS 应用包新版';
-      } else {
+        $('fnosSub').textContent = '前往 Release 下载并覆盖升级';
+      } else if (fnos.has_update === false) {
         setStatusTag($('fnosTag'), '已是最新', 'green');
-        $('fnosMain').textContent = '仓库同步';
-        $('fnosSub').textContent = '打包仓库暂无新版';
+        $('fnosMain').textContent = 'v' + (currentPackage || fnos.latest);
+        $('fnosSub').textContent = '已包含网关与控制面板';
+      } else {
+        setStatusTag($('fnosTag'), '未知', 'slate');
+        $('fnosMain').textContent = 'v' + fnos.latest;
+        $('fnosSub').textContent = '当前包版本未知';
       }
     } else {
       setStatusTag($('fnosTag'), '未知', 'slate');
@@ -333,25 +339,6 @@
       $('fnosSub').textContent = '未获取到应用包版本';
     }
     $('fnosLink').href = safeUrl(fnos.release_url, 'https://github.com/FateLightX/magpie-fnos/releases');
-
-    var panel = update.panel || {};
-    var currentPanel = panel.current || (state.status && state.status.panel && state.status.panel.version) || '1.0.1';
-    if (panel.latest) {
-      if (panel.has_update === true) {
-        setStatusTag($('panelTag'), '有新版', 'amber');
-        $('panelMain').textContent = 'v' + panel.latest;
-        $('panelSub').textContent = '发现面板新版本';
-      } else {
-        setStatusTag($('panelTag'), '已是最新', 'green');
-        $('panelMain').textContent = '仓库同步';
-        $('panelSub').textContent = '面板已是最新';
-      }
-    } else {
-      setStatusTag($('panelTag'), '预览版', 'slate');
-      $('panelMain').textContent = 'v' + currentPanel;
-      $('panelSub').textContent = '独立伴生 fpk · 暂未发布';
-    }
-    $('panelLink').href = safeUrl(panel.release_url, 'https://github.com/FateLightX/magpie-fnos');
   }
 
   function maybeAutoCheck(update) {
@@ -440,7 +427,7 @@
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          'X-Requested-With': 'magpie-dashboard'
+          'X-Requested-With': 'magpie-panel'
         },
         body: '{}'
       });

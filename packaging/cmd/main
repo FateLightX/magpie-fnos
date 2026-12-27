@@ -1,36 +1,154 @@
 #!/bin/bash
+# magpie 应用生命周期：同时运行 magpie 网关/网页（3430/3425）与控制面板（app.sock）。
+set -uo pipefail
 
-BIN="${TRIM_APPDEST}/magpie"
-LOG_FILE="${TRIM_PKGVAR}/service.log"
-PID_FILE="${TRIM_PKGVAR}/app.pid"
-KEY_FILE="${TRIM_PKGVAR}/web.key"
-DATA_HOME="${TRIM_PKGVAR}/home"
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_NAME="${TRIM_APPNAME:-magpie}"
+APP_DIR="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+BIN="${APP_DIR}/magpie"
+PANEL_DIR="${APP_DIR}/panel"
+PANEL_SERVER="${PANEL_DIR}/server.py"
+PANEL_WWW="${PANEL_DIR}/www"
+DATA_DIR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+LOG_FILE="${DATA_DIR}/service.log"
+PID_FILE="${DATA_DIR}/app.pid"
+KEY_FILE="${DATA_DIR}/web.key"
+DATA_HOME="${DATA_DIR}/home"
+PANEL_LOG="${DATA_DIR}/panel.log"
+PANEL_PID="${DATA_DIR}/panel.pid"
+SOCKET_PATH="${TRIM_APPDEST_SOCK:-${APP_DIR}/app.sock}"
 PORT="${TRIM_SERVICE_PORT:-3430}"
+GATEWAY_PREFIX="/app/${APP_NAME}"
 
-log_msg() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+read_manifest_version() {
+    local manifest="${CMD_DIR}/../manifest"
+    if [ -r "${manifest}" ]; then
+        sed -n 's/^version[[:space:]]*=[[:space:]]*//p' "${manifest}" | head -n 1 | tr -d '[:space:]'
+    fi
 }
 
-is_running() {
-    [ -f "${PID_FILE}" ] || return 1
+PANEL_VERSION="${TRIM_APPVER:-$(read_manifest_version)}"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.2"
+
+mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >> "${LOG_FILE}"
+}
+
+panel_log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >> "${PANEL_LOG}"
+}
+
+find_python() {
+    local cand name
+    for cand in \
+        /var/apps/python312/target/bin/python3 \
+        /var/apps/python3/target/bin/python3 \
+        /usr/bin/python3 \
+        /usr/local/bin/python3 \
+        /bin/python3; do
+        if [ -x "${cand}" ]; then
+            printf '%s\n' "${cand}"
+            return 0
+        fi
+    done
+    for name in python3 python3.13 python3.12 python3.11 python3.10 python3.9; do
+        cand="$(command -v "${name}" 2>/dev/null || true)"
+        if [ -n "${cand}" ] && [ -x "${cand}" ]; then
+            printf '%s\n' "${cand}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+PYTHON_BIN="$(find_python 2>/dev/null || true)"
+[ -n "${PYTHON_BIN}" ] || PYTHON_BIN="python3"
+
+read_pid_file() {
+    local file="$1" pid
+    [ -f "${file}" ] || return 1
+    pid="$(head -n 1 "${file}" 2>/dev/null | tr -d '[:space:]')"
+    case "${pid}" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    printf '%s\n' "${pid}"
+}
+
+pid_cmdline_has() {
+    local pid="$1" pattern="$2"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null || return 1
+    if [ -r "/proc/${pid}/cmdline" ]; then
+        tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | grep -Fq -- "${pattern}"
+        return $?
+    fi
+    ps -p "${pid}" -o args= 2>/dev/null | grep -Fq -- "${pattern}"
+}
+
+magpie_running() {
     local pid
-    pid=$(tr -d '[:space:]' < "${PID_FILE}")
-    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null
+    pid="$(read_pid_file "${PID_FILE}")" || return 1
+    pid_cmdline_has "${pid}" "${BIN}"
+}
+
+panel_running() {
+    local pid
+    pid="$(read_pid_file "${PANEL_PID}")" || return 1
+    pid_cmdline_has "${pid}" "${PANEL_SERVER}"
+}
+
+health_check() {
+    [ -n "${PYTHON_BIN}" ] || return 1
+    "${PYTHON_BIN}" - "${SOCKET_PATH}" <<'PY' 2>/dev/null
+import socket
+import sys
+
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+sock.settimeout(2)
+try:
+    sock.connect(sys.argv[1])
+    sock.sendall(b"GET /api/health HTTP/1.0\r\nHost: localhost\r\n\r\n")
+    data = sock.recv(512)
+    first = data.split(b"\r\n", 1)[0]
+    sys.exit(0 if b" 200 " in first else 1)
+except Exception:
+    sys.exit(1)
+finally:
+    sock.close()
+PY
+}
+
+port_check() {
+    [ -n "${PYTHON_BIN}" ] || return 1
+    "${PYTHON_BIN}" - "${PORT}" <<'PY' 2>/dev/null
+import socket
+import sys
+
+sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+sock.settimeout(0.5)
+try:
+    sock.connect(("127.0.0.1", int(sys.argv[1])))
+    sys.exit(0)
+except Exception:
+    sys.exit(1)
+finally:
+    sock.close()
+PY
 }
 
 ensure_web_key() {
-    # 优先使用安装向导填写的密钥，并落盘以便后续启动复用
-    if [ -n "${wizard_web_key}" ]; then
+    if [ -n "${wizard_web_key:-}" ]; then
         printf '%s' "${wizard_web_key}" > "${KEY_FILE}"
     fi
     if [ ! -s "${KEY_FILE}" ]; then
-        mkdir -p "${TRIM_PKGVAR}"
+        mkdir -p "${DATA_DIR}"
         head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24 > "${KEY_FILE}"
     fi
     cat "${KEY_FILE}"
 }
 
-# 插件运行时用应用商店的 Bun（install_dep_apps=bunjs），避免 magpie 首次启动自行下载
 resolve_bun() {
     if [ -n "${MAGPIE_BUN:-}" ] && [ -x "${MAGPIE_BUN}" ]; then
         return 0
@@ -45,26 +163,23 @@ resolve_bun() {
     return 1
 }
 
-start_process() {
-    if is_running; then
+start_magpie() {
+    if magpie_running; then
         return 0
     fi
-
     if [ ! -x "${BIN}" ]; then
-        echo "magpie binary missing: ${BIN}" > "${TRIM_TEMP_LOGFILE}"
+        echo "magpie binary missing: ${BIN}" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        log_msg "magpie binary missing: ${BIN}"
         return 1
     fi
-
     mkdir -p "${DATA_HOME}/.config" "${DATA_HOME}/.cache" "${DATA_HOME}/.local/share" "${DATA_HOME}/.local/state"
     local key
-    key=$(ensure_web_key)
-
+    key="$(ensure_web_key)"
     if resolve_bun; then
         log_msg "plugins use bun: ${MAGPIE_BUN}"
     else
         log_msg "warning: bun not found, magpie will download one on first plugin use"
     fi
-
     log_msg "starting magpie web on 0.0.0.0:${PORT}"
     (
         export HOME="${DATA_HOME}"
@@ -73,48 +188,177 @@ start_process() {
         export XDG_DATA_HOME="${DATA_HOME}/.local/share"
         export XDG_STATE_HOME="${DATA_HOME}/.local/state"
         export MAGPIE_WEB_KEY="${key}"
-        # 网关保持默认 127.0.0.1:3425（仅本机 Agent 可用），网页界面监听 0.0.0.0:3430
         exec "${BIN}" web --addr "0.0.0.0:${PORT}" --no-open
     ) >> "${LOG_FILE}" 2>&1 &
     echo $! > "${PID_FILE}"
-    return 0
+    sleep 1
+    if ! magpie_running; then
+        return 1
+    fi
+    local count=0
+    while [ "${count}" -lt 10 ]; do
+        if magpie_running && port_check; then
+            return 0
+        fi
+        sleep 1
+        count=$((count + 1))
+    done
+    return 1
 }
 
-stop_process() {
-    if [ -f "${PID_FILE}" ]; then
-        local pid
-        pid=$(tr -d '[:space:]' < "${PID_FILE}")
-        if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then
-            log_msg "stopping magpie (pid ${pid})"
-            kill -TERM "${pid}" 2>/dev/null
-            local i=0
-            while kill -0 "${pid}" 2>/dev/null && [ ${i} -lt 15 ]; do
-                sleep 1
-                i=$((i + 1))
-            done
-            kill -KILL "${pid}" 2>/dev/null
+start_panel() {
+    if panel_running; then
+        if health_check; then
+            return 0
         fi
-        rm -f "${PID_FILE}"
+        panel_log "panel process is unhealthy, restarting"
+        stop_panel
+    fi
+    if [ -z "${PYTHON_BIN}" ] || { [ ! -x "${PYTHON_BIN}" ] && ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; }; then
+        echo "Python 3 运行时缺失" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        panel_log "Python 3 runtime missing"
+        return 1
+    fi
+    if [ ! -f "${PANEL_SERVER}" ]; then
+        echo "面板服务文件缺失：${PANEL_SERVER}" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        panel_log "panel server missing: ${PANEL_SERVER}"
+        return 1
+    fi
+    if [ ! -f "${PANEL_WWW}/index.html" ]; then
+        echo "面板静态页面缺失：${PANEL_WWW}/index.html" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        panel_log "panel www missing: ${PANEL_WWW}/index.html"
+        return 1
+    fi
+    rm -f "${SOCKET_PATH}" 2>/dev/null || true
+    panel_log "starting panel ${PANEL_VERSION} on ${SOCKET_PATH}"
+    (
+        cd "${PANEL_DIR}" || exit 1
+        export GATEWAY_PREFIX="${GATEWAY_PREFIX}"
+        export WWW_DIR="${PANEL_WWW}"
+        export SOCKET_PATH="${SOCKET_PATH}"
+        export PANEL_DATA_DIR="${DATA_DIR}"
+        export PANEL_VERSION="${PANEL_VERSION}"
+        export TRIM_APPDEST="${APP_DIR}"
+        export TRIM_PKGVAR="${DATA_DIR}"
+        export TRIM_APPNAME="${APP_NAME}"
+        exec "${PYTHON_BIN}" "${PANEL_SERVER}"
+    ) >> "${PANEL_LOG}" 2>&1 &
+    echo $! > "${PANEL_PID}"
+    local count=0
+    while [ "${count}" -lt 12 ]; do
+        if health_check; then
+            panel_log "panel started (pid $(cat "${PANEL_PID}" 2>/dev/null))"
+            return 0
+        fi
+        sleep 1
+        count=$((count + 1))
+    done
+    return 1
+}
+
+stop_panel() {
+    local pid count
+    pid="$(read_pid_file "${PANEL_PID}" 2>/dev/null || true)"
+    if [ -n "${pid}" ] && pid_cmdline_has "${pid}" "${PANEL_SERVER}"; then
+        panel_log "stopping panel (pid ${pid})"
+        kill -TERM "${pid}" 2>/dev/null || true
+        count=0
+        while pid_cmdline_has "${pid}" "${PANEL_SERVER}" && [ "${count}" -lt 10 ]; do
+            sleep 1
+            count=$((count + 1))
+        done
+        pid_cmdline_has "${pid}" "${PANEL_SERVER}" && kill -KILL "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${PANEL_PID}" "${SOCKET_PATH}" 2>/dev/null || true
+}
+
+status_app() {
+    if ! magpie_running || ! port_check; then
+        return 1
+    fi
+    if ! panel_running; then
+        return 1
+    fi
+    if ! health_check; then
+        return 1
     fi
     return 0
 }
 
-case "$1" in
+fail_start() {
+    echo "$1" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+    log_msg "$1"
+    panel_log "$1"
+    tail -n 20 "${LOG_FILE}" >> "${TRIM_TEMP_LOGFILE:-/dev/stderr}" 2>/dev/null || true
+    tail -n 20 "${PANEL_LOG}" >> "${TRIM_TEMP_LOGFILE:-/dev/stderr}" 2>/dev/null || true
+    return 1
+}
+
+stop_magpie() {
+    local pid
+    pid="$(read_pid_file "${PID_FILE}" 2>/dev/null || true)"
+    if [ -n "${pid}" ] && pid_cmdline_has "${pid}" "${BIN}"; then
+        log_msg "stopping magpie (pid ${pid})"
+        kill -TERM "${pid}" 2>/dev/null || true
+        local count=0
+        while pid_cmdline_has "${pid}" "${BIN}" && [ "${count}" -lt 15 ]; do
+            sleep 1
+            count=$((count + 1))
+        done
+        pid_cmdline_has "${pid}" "${BIN}" && kill -KILL "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${PID_FILE}" 2>/dev/null || true
+    return 0
+}
+
+stop_app() {
+    stop_panel
+    stop_magpie
+}
+
+start_app() {
+    if status_app; then
+        return 0
+    fi
+    if magpie_running || panel_running; then
+        stop_app
+    fi
+    rm -f "${PID_FILE}" "${PANEL_PID}" "${SOCKET_PATH}" 2>/dev/null || true
+    if ! start_magpie; then
+        fail_start "magpie 启动失败，请查看日志 ${LOG_FILE}"
+        stop_app
+        return 1
+    fi
+    if ! start_panel; then
+        fail_start "面板启动失败，请查看日志 ${PANEL_LOG}"
+        stop_app
+        return 1
+    fi
+    return 0
+}
+
+case "${1:-}" in
     start)
-        start_process || exit 1
-        exit 0
+        start_app
+        exit $?
         ;;
     stop)
-        stop_process
-        exit 0
+        stop_app
+        exit $?
+        ;;
+    restart)
+        stop_app
+        start_app
+        exit $?
         ;;
     status)
-        if is_running; then
+        if status_app; then
             exit 0
         fi
         exit 3
         ;;
     *)
+        echo "Unknown command: ${1:-}" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
         exit 1
         ;;
 esac

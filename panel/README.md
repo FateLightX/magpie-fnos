@@ -1,13 +1,19 @@
-# magpie 伴生面板（fnOS fpk）
+# magpie 控制面板（内置于 magpie fpk）
 
-独立伴生应用 `magpie-dashboard`（桌面显示名 `magpie`），在不修改原 `magpie` 应用目录的前提下，提供运行状态、版本、资源占用、运行时间、架构、依赖、快捷链接和更新检查。
+控制面板不再是独立应用。它直接打包在 `appname=magpie` 的 fnOS 应用包中，覆盖升级原来安装的 `YUNXI-fi/magpie-fnos` magpie，应用目录、数据目录和端口保持不变。
 
-## 目录不变约定
+## 应用约定
 
-- 原应用保持不变：`appname=magpie`、`/var/apps/magpie`、`/vol1/@appdata/magpie`、Web 端口 `3430`、网关 `127.0.0.1:3425` 都不动。
-- 面板使用独立应用目录：`/var/apps/magpie-dashboard`，数据目录 `/vol1/@appdata/magpie-dashboard`。
-- 面板只读采集信息，不修改 magpie 的配置、密钥或二进制。
-- 面板图标直接复用原仓库的 magpie 图标（`panel/ICON.PNG`、`panel/ICON_256.PNG`、`panel/app/ui/images/icon_*.png`）。
+- `appname=magpie`
+- 应用目录：`/var/apps/magpie`、`/var/apps/magpie/target`
+- 数据目录：`/vol1/@appdata/magpie`
+- Web 界面：`0.0.0.0:3430`
+- 本地模型网关：`127.0.0.1:3425`
+- 桌面入口：`magpie.main`
+- 面板入口：fnOS 统一网关 `/app/magpie/`，Unix socket `${TRIM_APPDEST}/app.sock`
+- 图标：复用原 magpie 图标（`packaging/ICON*.PNG` 与 `panel/app/www/assets/magpie-icon.png`）
+
+旧 `panel/manifest`、`panel/build.sh`、`panel/cmd/` 等独立包脚手架已移除，避免误打出 `magpie-dashboard` 包。
 
 ## 功能
 
@@ -15,49 +21,50 @@
 - CPU 占用、RSS 内存占用、运行时间、进程 PID、模型数量
 - 主机架构、二进制 ELF 架构、fpk 平台、静态/动态链接
 - `install_dep_apps` 依赖、Bun 运行时路径与版本
-- Web 界面与本地网关状态、复制网关地址、打开上游/打包仓库
-- 只读检查三类更新：
-  - 原 fnOS 应用包（`YUNXI-fi/magpie-fnos` 及发布仓库中含 `magpie-<ver>-fnos-*.fpk` 的 Release）
+- Web 界面与本地网关状态、复制网关地址、打开上游/发布仓库
+- 只读检查两类更新：
   - `yetone/magpie-releases` 的上游内核
-  - 发布仓库 `FateLightX/magpie-fnos` 中 `magpie-dashboard-*.fpk` 面板包（未发布时显示预览版）
+  - 发布仓库 `FateLightX/magpie-fnos` 与原仓库 `YUNXI-fi/magpie-fnos` 中含 `magpie-<ver>-fnos-*.fpk` 主包资产的 Release
 
 ## 构建
 
 在 Linux（或 GitHub Actions `ubuntu-latest`）运行：
 
 ```bash
-bash panel/build.sh
+bash packaging/build.sh
 ```
 
-脚本会自动下载 Linux 版 `fnpack 1.2.3` 到 `~/.cache/magpie-fpk`，输出：
+脚本会自动下载 magpie 二进制与 Linux 版 `fnpack 1.2.3`，输出：
 
 ```text
-dist/fnos-all/magpie-dashboard-<版本>-fnos-all.fpk
-dist/fnos-all/SHA256SUMS
+dist/fnos-x86/magpie-<版本>-fnos-x86.fpk
+dist/fnos-arm64/magpie-<版本>-fnos-arm64.fpk
+dist/SHA256SUMS
 ```
 
 可用环境变量：
 
-- `PKG_VERSION`：覆盖面板包版本（默认读取 `panel/VERSION`）
+- `PKG_VERSION`：覆盖 `packaging/VERSION`
+- `MAGPIE_VERSION`：上游二进制版本（默认 `0.1.4405`）
+- `MAGPIE_CACHE`：下载与临时构建缓存目录
 - `FNPACK`：指定 `fnpack` 可执行文件
-- `FNPACK_CACHE`：fnpack 缓存目录
 
-## 安装
+## 安装与升级
 
 ```bash
-appcenter-cli install-fpk dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk
+appcenter-cli install-fpk magpie-1.0.2-fnos-x86.fpk
 ```
 
-安装后桌面会出现「magpie」图标，入口为 `/app/magpie-dashboard/`。原 magpie 图标和目录不变。
+安装后桌面仍只有一个「magpie」图标，点击打开内置面板。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
 
 ## 运行方式
 
-- 面板为 `platform=all`，后端使用 Python 3 标准库，无第三方 Python 依赖。
-- 通过 fnOS 统一网关提供入口：`micro_app=true`、`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie-dashboard`，不额外监听 TCP 端口。
-- 服务监听 `${TRIM_APPDEST}/app.sock`；`cmd/main` 处理 `start`、`stop`、`restart`、`status`。
+- `packaging/cmd/main` 同时启动 magpie 与面板；`status` 要求两个进程存活且 `/api/health` 返回 200。
+- 面板为 Python 3 标准库后端 + 静态前端，无第三方 Python 依赖；`platform` 跟随 fpk 的 `x86` / `arm`。
+- 面板通过 fnOS 统一网关提供入口：`micro_app=true`、`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`。
 - 除 `/api/health` 外，`/api/*` 要求 fnOS 网关传入的 `X-Trim-Userid`；静态资源允许直接加载。
 - 面板不读取、不返回 `web.key`、`settings.json` 等敏感内容。
-- “打开 Web 界面”使用 `http://<当前 NAS 主机>:3430/` 裸链接；首次访问可能需要输入安装 magpie 时设置的密钥，浏览器登录一次后会记住。
+- “打开 Web 界面”使用 `http://<当前 NAS 主机>:3430/` 裸链接；首次访问可能需要输入安装 magpie 时设置的密钥。
 
 ## 数据来源
 
@@ -68,20 +75,20 @@ appcenter-cli install-fpk dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk
 - 架构：`uname -m` + magpie 二进制 ELF 头
 - Bun 依赖：`/var/apps/bunjs/target/bin/bun` 或 `/var/apps/*/target/bin/bun` 的 `--version`
 
-面板是独立包用户，若系统限制读取 magpie 进程的 `/proc` 或 `gateway.json`，对应字段会显示 `—`，不会影响其他信息展示。
+面板与 magpie 运行在同一个应用用户下，但仍按只读方式采集；系统限制 `/proc` 时对应字段显示 `—`。
 
 ## 更新检查说明
 
 - 更新检查只请求 GitHub API 并缓存结果，不执行 `magpie update` 或 `/api/update/install`，不会触发上游自更新。
-- 主包与面板资产分开识别：只有 `magpie-dashboard-*.fpk` 的面板 Release 不会触发“fnOS 应用包有新版本”。
+- 主包只接受 `magpie-<version>-fnos-{x86,arm64}.fpk` 资产；旧 `magpie-dashboard-*.fpk` 不会被当成当前应用包。
 - 上游有新版本时提示“需重新打包 fpk”；fnOS 应用包升级应通过应用中心/新的 fpk 完成。
-- 当前 `magpie` 包内二进制版本可能与 fpk 包版本不同（例如包 `0.1.4409` 内置内核 `0.1.4405`），面板会分开显示。
+- 当前 `magpie` 包内二进制版本可能与 fpk 包版本不同（例如包 `1.0.2` 内置内核 `0.1.4405`），面板会分开显示。
 
 ## 测试
 
 ```bash
-bash -n panel/cmd/main panel/build.sh
-python3 -m py_compile panel/app/server.py
+bash -n packaging/cmd/main packaging/build.sh
+python3 -m py_compile panel/app/server.py panel/tests/test_server.py
 node --check panel/app/www/app.js
 python3 -m unittest discover -s panel/tests -v
 ```

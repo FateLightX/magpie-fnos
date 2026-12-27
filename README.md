@@ -1,14 +1,15 @@
 # magpie for fnOS
 
-把 [magpie](https://github.com/yetone/magpie)（多 Agent 统一的本地模型网关）打包成飞牛 fnOS 原生应用。
+把 [magpie](https://github.com/yetone/magpie)（多 Agent 统一的本地模型网关）打包成飞牛 fnOS 原生应用，并把 fnOS 控制面板直接内置进同一个 `magpie` 应用包。
 
 - 上游项目：https://github.com/yetone/magpie
 - 上游开发者：yetone
+- 发布仓库：https://github.com/FateLightX/magpie-fnos
 - 本仓库只提供 fnOS 打包（第三方，`source=thirdparty`）
 
 ## 下载安装
 
-在 [Releases](https://github.com/YUNXI-fi/magpie-fnos/releases) 下载对应架构的包：
+在 [Releases](https://github.com/FateLightX/magpie-fnos/releases) 下载对应架构的包：
 
 | 架构 | 文件 |
 |------|------|
@@ -16,74 +17,87 @@
 | ARM64 | `magpie-<版本>-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-0.1.4409-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.2-fnos-x86.fpk
 ```
 
-安装时会要求填写一段 16–64 位的访问密钥（字母、数字及 `. _ ~ -`），请自行保存。
+这个包就是原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，会**覆盖升级**之前安装的 magpie，不会新增第二个应用：
 
-本应用依赖应用商店的 **Bun**（`install_dep_apps=bunjs`）。插件运行时直接复用该 Bun（实测 1.3.9 可用），不会再像官方镜像那样在首次使用时从 GitHub 下载运行时。
+- 应用目录仍为 `/var/apps/magpie`、`/var/apps/magpie/target`
+- 数据目录仍为 `/vol1/@appdata/magpie`
+- Web 端口仍为 `3430`，本地网关仍为 `127.0.0.1:3425`
+- 桌面入口仍为 `magpie.main`，图标仍为 magpie 图标
+
+安装时仍需填写 16–64 位网页访问密钥（字母、数字及 `. _ ~ -`）。应用依赖应用商店的 **Bun**（`install_dep_apps=bunjs`），插件运行时会复用该 Bun。
+
+## 功能
+
+- 桌面点击「magpie」打开内置控制面板（fnOS 统一网关 `/app/magpie/`）
+- 运行版本、应用包版本、PID、模型数、健康状态
+- CPU 占用、RSS 内存占用、运行时间、主机架构、二进制 ELF 信息
+- 依赖列表与 Bun 运行时版本/路径
+- 打开 magpie Web 界面、复制本地网关地址、跳转上游和发布仓库
+- 只读检查更新：magpie 内核与 fnOS 应用包，不触发 magpie 自更新
 
 ## 使用
 
-- 网页界面：`http://<设备地址>:3430`
-- 首次登录：`http://<设备地址>:3430/?k=<安装时填写的密钥>`，浏览器记住 400 天；之后点桌面图标直接进入
-- 模型网关：`http://127.0.0.1:3425`，供运行在本机的 Agent 使用（默认只监听回环地址，不对外暴露）
-
-数据与配置保存在应用的 `TRIM_PKGVAR` 目录（`/var/apps/magpie/var`，实际落在 `/vol1/@appdata/magpie`），升级后保留；网页密钥落盘在其中的 `web.key`。
-
-应用以专用系统用户 **magpie** 运行（`config/privilege` 中写的是 `run-as: package`，fnOS 会映射为以 appname 命名的专用用户），排障时请以此为准。
+- 控制面板：桌面点击「magpie」，或访问 `https://<nas>:5667/app/magpie/`
+- magpie 网页：`http://<设备地址>:3430`；首次访问可使用 `http://<设备地址>:3430/?k=<安装时填写的密钥>` 登录
+- 本地模型网关：`http://127.0.0.1:3425`，供运行在本机的 Agent 使用
+- 数据与配置：`/vol1/@appdata/magpie`（`/var/apps/magpie/var` 指向该目录），升级后保留
+- 运行用户：`config/privilege` 使用 `run-as: package`，fnOS 映射为以 `appname` 命名的专用用户 `magpie`
 
 ## 构建
 
-依赖：`curl`、`git`、`tar`、`fnpack`（脚本会自动下载到缓存）以及各发行版自带的 `base64`/`sed`。
+在 Linux 或 GitHub Actions `ubuntu-latest` 运行（`fnpack` 仅提供 Linux 版本）：
 
 ```bash
 bash packaging/build.sh
 ```
 
-产物输出到 `dist/fnos-x86/` 与 `dist/fnos-arm64/`，不上传、不入库。
+脚本会下载 magpie 二进制与 `fnpack 1.2.3`，把 `panel/app/` 内嵌到应用包的 `target/panel/`，输出：
+
+```text
+dist/fnos-x86/magpie-1.0.2-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.2-fnos-arm64.fpk
+dist/SHA256SUMS
+```
 
 可用环境变量：
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `PKG_VERSION` | `0.1.4409` | 应用包版本，用于覆盖安装/升级 |
+| `PKG_VERSION` | 读取 `packaging/VERSION` | 应用包版本，用于覆盖升级 |
 | `MAGPIE_VERSION` | `0.1.4405` | 上游二进制版本 |
-| `MAGPIE_CACHE` | `~/.cache/magpie-fpk` | 下载缓存目录（不写入仓库） |
-
-升级上游：
-
-```bash
-MAGPIE_VERSION=0.1.45xx PKG_VERSION=0.1.4410 bash packaging/build.sh
-```
+| `MAGPIE_CACHE` | `~/.cache/magpie-fpk` | 下载与临时构建缓存 |
+| `FNPACK` | 自动查找/下载 | 指定 fnpack 可执行文件 |
 
 ## 目录结构
 
-```
+```text
 packaging/
-├── build.sh              # 双架构构建
-├── manifest              # 应用元数据（端口 3430、入口、平台、依赖 bunjs）
-├── ICON.PNG / ICON_256.PNG
-├── app/ui/config         # 桌面入口
-├── app/ui/images/        # 入口图标
-├── cmd/                  # 生命周期脚本，main 负责启停、PID 管理与 Bun 解析
-├── config/               # privilege（run-as=package，实际用户为 magpie）、resource
+├── build.sh              # 下载二进制、嵌入面板、双架构构建
+├── VERSION               # 当前应用包版本
+├── manifest              # appname=magpie、3430、bunjs、micro_app
+├── app/ui/config         # 桌面入口 magpie.main → /app/magpie/
+├── app/ui/images/        # magpie 图标
+├── cmd/main              # 同时管理 magpie 与面板进程
+├── config/               # privilege（run-as=package）、resource
 └── wizard/install        # 安装时收集网页访问密钥
-dist/                     # 构建产物（已忽略）
+panel/
+├── app/server.py         # 面板后端（Python 3 标准库）
+├── app/www/              # 面板前端静态资源
+├── tests/                # 自动化测试
+└── README.md             # 面板说明
+preview/                  # 静态 UI 预览
+docs/                     # AI/开发/API/Release 文档
 ```
 
-## 伴生面板
+## 文档
 
-仓库新增独立伴生 fpk `panel/`（`appname=magpie-dashboard`，桌面显示名 `magpie`），不修改原 `magpie` 应用目录、数据目录和 `3430/3425` 端口，提供运行版本、CPU/内存占用、运行时间、架构、依赖、快捷链接和只读更新检查。
-
-在 Linux 或 CI 中构建：
-
-```bash
-bash panel/build.sh
-```
-
-产物输出到 `dist/fnos-all/magpie-dashboard-<版本>-fnos-all.fpk`，详细说明见 [panel/README.md](panel/README.md)。
-
-发布仓库：https://github.com/FateLightX/magpie-fnos
-
-AI/开发文档入口：[AGENTS.md](AGENTS.md)、[llms.txt](llms.txt)、[docs/AI_CONTEXT.md](docs/AI_CONTEXT.md)、[docs/panel-development.md](docs/panel-development.md)。
+- [AGENTS.md](AGENTS.md)
+- [llms.txt](llms.txt)
+- [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md)
+- [docs/panel-architecture.md](docs/panel-architecture.md)
+- [docs/panel-api.md](docs/panel-api.md)
+- [docs/panel-development.md](docs/panel-development.md)
+- [panel/README.md](panel/README.md)

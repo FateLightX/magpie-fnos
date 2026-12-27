@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""magpie-dashboard: read-only fnOS companion panel for magpie."""
+"""magpie-panel: read-only fnOS control panel bundled in the magpie app."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
-PANEL_NAME = "magpie-dashboard"
-DEFAULT_PANEL_VERSION = "1.0.1"
+PANEL_NAME = "magpie-panel"
+DEFAULT_PANEL_VERSION = "1.0.2"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -56,15 +56,15 @@ def _env_float(name: str, default: float, minimum: float, maximum: float) -> flo
     return max(minimum, min(maximum, value))
 
 
-GATEWAY_PREFIX = (os.environ.get("GATEWAY_PREFIX") or "/app/magpie-dashboard").strip().rstrip("/")
+GATEWAY_PREFIX = (os.environ.get("GATEWAY_PREFIX") or "/app/magpie").strip().rstrip("/")
 if not GATEWAY_PREFIX.startswith("/"):
     GATEWAY_PREFIX = "/" + GATEWAY_PREFIX
 if not GATEWAY_PREFIX:
-    GATEWAY_PREFIX = "/app/magpie-dashboard"
+    GATEWAY_PREFIX = "/app/magpie"
 
 WWW_DIR = Path(os.environ.get("WWW_DIR") or (Path(__file__).resolve().parent / "www")).resolve()
 SOCKET_PATH = os.environ.get("SOCKET_PATH", "").strip()
-PANEL_DATA_DIR = Path(os.environ.get("PANEL_DATA_DIR") or "/tmp/magpie-dashboard")
+PANEL_DATA_DIR = Path(os.environ.get("PANEL_DATA_DIR") or "/tmp/magpie-panel")
 PANEL_ALLOW_NO_AUTH = os.environ.get("PANEL_ALLOW_NO_AUTH", "").strip().lower() in {"1", "true", "yes", "on"}
 PANEL_PORT = os.environ.get("PANEL_PORT", "").strip()
 PANEL_CPU_SAMPLE_WAIT = _env_float("PANEL_CPU_SAMPLE_WAIT", 0.12, 0.0, 0.5)
@@ -183,7 +183,15 @@ def version_newer(candidate: Any, current: Any) -> Optional[bool]:
 
 
 def resolve_magpie_paths() -> Dict[str, Path]:
-    app_root = Path(os.environ.get("PANEL_MAGPIE_APP_DIR", "").strip() or "/var/apps/magpie")
+    app_override = os.environ.get("PANEL_MAGPIE_APP_DIR", "").strip()
+    trim_target = os.environ.get("TRIM_APPDEST", "").strip()
+    if app_override:
+        app_root = Path(app_override)
+    elif trim_target:
+        trim_path = Path(trim_target)
+        app_root = trim_path.parent if trim_path.name == "target" else trim_path
+    else:
+        app_root = Path("/var/apps/magpie")
     target = app_root / "target"
     if (target / "magpie").exists() or not (app_root / "magpie").exists():
         app_target = target
@@ -197,7 +205,10 @@ def resolve_magpie_paths() -> Dict[str, Path]:
     if not manifest.exists():
         manifest = app_target / "manifest"
 
-    data_override = os.environ.get("PANEL_MAGPIE_DATA_DIR", "").strip()
+    data_override = (
+        os.environ.get("PANEL_MAGPIE_DATA_DIR", "").strip()
+        or os.environ.get("TRIM_PKGVAR", "").strip()
+    )
     if data_override:
         data_dir = Path(data_override)
     else:
@@ -270,7 +281,7 @@ def fetch_gateway_info(url: str) -> Optional[Dict[str, Any]]:
         url.rstrip("/") + "/",
         headers={
             "Accept": "application/json",
-            "User-Agent": f"magpie-dashboard/{PANEL_VERSION}",
+            "User-Agent": f"magpie-panel/{PANEL_VERSION}",
         },
         method="GET",
     )
@@ -315,10 +326,10 @@ def proc_matches_magpie(pid: int, binary: Path) -> bool:
     cmdline = read_proc_cmdline(pid)
     if not cmdline:
         return False
+    if "panel/server.py" in cmdline:
+        return False
     if str(binary) in cmdline:
         return True
-    if "magpie-dashboard" in cmdline:
-        return False
     return re.search(r"(^|[/\s])magpie(?:\s|$)", cmdline) is not None
 
 
@@ -877,7 +888,7 @@ def github_get(url: str) -> Any:
         url,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": f"magpie-dashboard/{PANEL_VERSION}",
+            "User-Agent": f"magpie-panel/{PANEL_VERSION}",
         },
         method="GET",
     )
@@ -1008,10 +1019,9 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
             if isinstance(release, dict) and not release.get("draft") and not release.get("prerelease")
         ]
 
-    # Main fnOS package updates are only considered from releases that actually
-    # carry a main magpie-<version>-fnos-{x86,arm64}.fpk asset. Panel-only
-    # releases (for example v1.0.1) must not be compared with magpie package
-    # versions such as 0.1.4409.
+    # The panel is bundled inside the magpie fpk, so the fnOS app package and
+    # panel component share the same release assets. Legacy panel-only
+    # releases (magpie-dashboard-*.fpk) are ignored here.
     best_main: Optional[Tuple[Tuple[int, ...], str, Dict[str, Any], Dict[str, Any]]] = None
     for releases in (stable_releases(panel_releases), stable_releases(original_releases)):
         for release in releases:
@@ -1038,30 +1048,9 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
             "published_at": release.get("published_at"),
             "asset_url": asset.get("browser_download_url"),
         }
-
-    best_panel: Optional[Tuple[Tuple[int, ...], Dict[str, Any], Dict[str, Any], str]] = None
-    for release in stable_releases(panel_releases):
-        asset = _find_asset(
-            release,
-            lambda name: name.lower().startswith("magpie-dashboard-") and name.lower().endswith(".fpk"),
-        )
-        if not asset:
-            continue
-        name = str(asset.get("name") or "")
-        match = re.search(r"magpie-dashboard-(\d+(?:\.\d+)*)", name)
-        if not match:
-            continue
-        parsed = parse_version(match.group(1))
-        if parsed is None:
-            continue
-        candidate_panel = (parsed, release, asset, match.group(1))
-        if best_panel is None or candidate_panel[0] > best_panel[0]:
-            best_panel = candidate_panel
-    if best_panel is not None:
-        _, release, asset, version = best_panel
         data["panel"] = {
             "latest": version,
-            "release_url": release.get("html_url") or f"https://github.com/{FPK_REPO}/releases",
+            "release_url": data["fnos"]["release_url"],
             "asset_url": asset.get("browser_download_url"),
         }
 
@@ -1138,7 +1127,7 @@ class ThreadingTCPHTTPServer(ThreadingHTTPServer):
 
 class PanelHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = f"MagpieDashboard/{PANEL_VERSION}"
+    server_version = f"MagpiePanel/{PANEL_VERSION}"
     sys_version = ""
     timeout = 15
 

@@ -991,7 +991,7 @@
 
     .update-tiles {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 9px;
     }
 
@@ -1044,17 +1044,6 @@
     .tile-logo.fnos img {
       width: 22px;
       height: 22px;
-    }
-
-    .tile-logo.app {
-      border: 0;
-      background: transparent;
-    }
-
-    .tile-logo.app img {
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
     }
 
     .tile-name {
@@ -1307,7 +1296,7 @@
       </div>
 
       <div class="top-actions">
-        <span class="preview-badge" title="当前为静态预览，数值为模拟数据"><i></i>v1.0.1</span>
+        <span class="preview-badge" title="当前为静态预览，数值为模拟数据"><i></i>v1.0.2</span>
         <button class="icon-btn" id="refreshBtn" type="button" title="刷新数据" aria-label="刷新数据">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 11a8 8 0 0 0-14.9-3.5L4 9"/>
@@ -1328,7 +1317,7 @@
         <div class="hero-label">运行版本</div>
         <div class="hero-version">
           <span class="ver-main">v0.1.4405</span>
-          <span class="ver-package"><img src="assets/fnos.png" alt="">fnOS 包 v0.1.4409</span>
+          <span class="ver-package"><img src="assets/fnos.png" alt="">fnOS 包 v1.0.2</span>
         </div>
       </div>
 
@@ -1501,7 +1490,7 @@
         <div class="meta-line">
           <span><b>数据</b><code>/vol1/@appdata/magpie</code></span>
           <span><b>日志</b><code>service.log</code></span>
-          <span><b>入口</b><code>/app/magpie-dashboard</code></span>
+          <span><b>入口</b><code>/app/magpie</code></span>
         </div>
       </article>
 
@@ -1544,22 +1533,9 @@
               </span>
               <span class="status-tag green">已是最新</span>
             </div>
-            <div class="tile-main">仓库同步</div>
-            <div class="tile-sub">打包仓库暂无新版</div>
+            <div class="tile-main">v1.0.2</div>
+            <div class="tile-sub">已包含网关与控制面板</div>
             <a class="tile-link" href="https://github.com/FateLightX/magpie-fnos/releases" target="_blank" rel="noopener noreferrer">查看 fnOS Releases ↗</a>
-          </div>
-
-          <div class="update-tile">
-            <div class="tile-top">
-              <span class="tile-id">
-                <span class="tile-logo app"><img src="assets/magpie-icon.png" alt=""></span>
-                <span class="tile-name">面板组件</span>
-              </span>
-              <span class="status-tag slate">预览版</span>
-            </div>
-            <div class="tile-main">v1.0.1</div>
-            <div class="tile-sub">独立伴生 fpk · 暂未发布</div>
-            <a class="tile-link" href="https://github.com/FateLightX/magpie-fnos" target="_blank" rel="noopener noreferrer">查看仓库 ↗</a>
           </div>
         </div>
       </article>

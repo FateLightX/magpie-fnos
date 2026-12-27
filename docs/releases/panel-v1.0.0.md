@@ -1,5 +1,7 @@
 # magpie 面板 v1.0.0
 
+> 历史版本：v1.0.0 是旧的独立 `magpie-dashboard` 伴生面板。当前版本已改为 `appname=magpie` 单应用覆盖包，请以 `docs/releases/panel-v1.0.2.md` 与 `AGENTS.md` 为准。
+
 独立伴生 fnOS 面板 `magpie-dashboard`，在不修改原 `magpie` 应用目录、数据目录和 `3430/3425` 端口的前提下，提供运行状态、资源占用、版本、架构、依赖、快捷链接与只读更新检查。
 
 ## 资产

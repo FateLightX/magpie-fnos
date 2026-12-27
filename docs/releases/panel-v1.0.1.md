@@ -1,5 +1,7 @@
 # magpie v1.0.1
 
+> 历史版本：v1.0.1 是旧的独立 `magpie-dashboard` 伴生面板。当前版本已改为 `appname=magpie` 单应用覆盖包，请以 `docs/releases/panel-v1.0.2.md` 与 `AGENTS.md` 为准。
+
 独立伴生 fnOS 面板 `magpie-dashboard` 的显示名调整版本：应用图标下方和页面标题从「magpie 面板」改为「magpie」。
 
 ## 变更
