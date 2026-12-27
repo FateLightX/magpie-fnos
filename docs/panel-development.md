@@ -51,9 +51,9 @@ curl -X POST -d '{}' http://127.0.0.1:8788/api/check-update
 ### 3.3 在目标 NAS 上开发
 
 1. Linux 构建 fpk：`bash panel/build.sh`
-2. 传输到 NAS：`scp dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk <user>@<nas>:/tmp/`
-3. 安装：`sudo /usr/local/bin/appcenter-cli install-fpk /tmp/magpie-dashboard-1.0.0-fnos-all.fpk`
-4. 打开 fnOS 桌面「magpie 面板」或访问 `https://<nas>:5667/app/magpie-dashboard/`
+2. 传输到 NAS：`scp dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk <user>@<nas>:/tmp/`
+3. 安装：`sudo /usr/local/bin/appcenter-cli install-fpk /tmp/magpie-dashboard-1.0.1-fnos-all.fpk`
+4. 打开 fnOS 桌面「magpie」或访问 `https://<nas>:5667/app/magpie-dashboard/`
 5. 查看日志：`/vol1/@appdata/magpie-dashboard/panel.log`
 6. 手动生命周期：
    ```bash
@@ -105,8 +105,8 @@ dist/fnos-all/SHA256SUMS
 
 ```bash
 (cd dist/fnos-all && shasum -a 256 -c SHA256SUMS)
-tar -tzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk
-tar -xOzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk
+tar -xOzf dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk app.tgz | tar -tzf -
 ```
 
 检查点：
@@ -146,7 +146,7 @@ tar -xOzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk app.tgz | tar -tzf -
 - 上游内核：`yetone/magpie-releases/releases/latest`
 - 发布仓库（面板）：`FateLightX/magpie-fnos`（`PANEL_FPK_REPO`）
 - 原打包仓库（主包）：`YUNXI-fi/magpie-fnos`（`PANEL_ORIGINAL_FPK_REPO`）
-- 主包更新只从包含 `magpie-<version>-fnos-{x86,arm64}.fpk` 资产的 Release 中选择，**不能**拿面板 tag `v1.0.0` 与主包版本 `0.1.4409` 直接比较。
+- 主包更新只从包含 `magpie-<version>-fnos-{x86,arm64}.fpk` 资产的 Release 中选择，**不能**拿面板 tag `v1.0.1` 与主包版本 `0.1.4409` 直接比较。
 - 检查更新只读，禁止调用 magpie 自更新或自动安装。
 
 ### 6.5 修改生命周期/打包
@@ -182,18 +182,18 @@ tar -xOzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk app.tgz | tar -tzf -
    ```
 5. 打 tag 并创建 Release：
    ```bash
-   git tag -a v1.0.0 -m "magpie-dashboard v1.0.0"
-   git push origin v1.0.0
-   gh release create v1.0.0 \
+   git tag -a v1.0.1 -m "magpie-dashboard v1.0.1"
+   git push origin v1.0.1
+   gh release create v1.0.1 \
      --repo FateLightX/magpie-fnos \
-     --title "v1.0.0 · magpie 面板" \
-     --notes-file docs/releases/panel-v1.0.0.md \
-     dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk \
+     --title "v1.0.1 · magpie" \
+     --notes-file docs/releases/panel-v1.0.1.md \
+     dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk \
      dist/fnos-all/SHA256SUMS
    ```
 6. 验证 Release：
    ```bash
-   gh release view v1.0.0 --repo FateLightX/magpie-fnos \
+   gh release view v1.0.1 --repo FateLightX/magpie-fnos \
      --json tagName,isDraft,isPrerelease,assets
    ```
    确认非 draft、非 prerelease，资产包含 fpk 与 SHA256SUMS，且 digest 与本地 `shasum -a 256` 一致。
@@ -215,8 +215,8 @@ tar -xOzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk app.tgz | tar -tzf -
 
 ## 9. 真机 fnOS 验收清单
 
-- [ ] `appcenter-cli install-fpk magpie-dashboard-1.0.0-fnos-all.fpk` 成功
-- [ ] 桌面出现「magpie 面板」，图标为原 magpie 图标
+- [ ] `appcenter-cli install-fpk magpie-dashboard-1.0.1-fnos-all.fpk` 成功
+- [ ] 桌面出现「magpie」，图标为原 magpie 图标
 - [ ] `/app/magpie-dashboard/` 加载正常，无 401/404
 - [ ] 状态显示原 magpie 运行状态、运行版本、包版本、PID、模型数
 - [ ] CPU/内存/运行时间/架构/依赖显示正常（无权限字段允许 `—`）

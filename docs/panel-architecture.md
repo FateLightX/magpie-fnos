@@ -108,7 +108,7 @@ panel/app/server.py（Python 3 stdlib）
 | `TRIM_APPDEST` | app 内容目录 | `/var/apps/magpie-dashboard/target` |
 | `TRIM_PKGVAR` | 数据目录 | `/var/apps/magpie-dashboard/var` |
 | `TRIM_APPDEST_SOCK` | 网关 socket | `${TRIM_APPDEST}/app.sock` |
-| `TRIM_APPVER` | 面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.0` |
+| `TRIM_APPVER` | 面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.1` |
 
 `cmd/main` 会传递 `GATEWAY_PREFIX=/app/magpie-dashboard`、`WWW_DIR`、`SOCKET_PATH`、`PANEL_DATA_DIR`、`PANEL_VERSION`、`TRIM_APPDEST`、`TRIM_PKGVAR`、`TRIM_APPNAME` 给 Python 进程。
 
@@ -235,7 +235,7 @@ panel/app/server.py（Python 3 stdlib）
 
 `FPK_REPO` 默认 `FateLightX/magpie-fnos`（`PANEL_FPK_REPO`），`ORIGINAL_FPK_REPO` 默认 `YUNXI-fi/magpie-fnos`（`PANEL_ORIGINAL_FPK_REPO`）。
 
-这样面板-only Release（例如 `v1.0.0`，只有 `magpie-dashboard-*.fpk`）不会被误判为 magpie 主包更新（主包当前为 `0.1.4409`）。
+这样面板-only Release（例如 `v1.0.1`，只有 `magpie-dashboard-*.fpk`）不会被误判为 magpie 主包更新（主包当前为 `0.1.4409`）。
 
 ### 7.2 资产选择
 

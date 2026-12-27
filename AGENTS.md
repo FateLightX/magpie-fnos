@@ -9,12 +9,12 @@
 | 目录 | appname | 作用 |
 |------|---------|------|
 | `packaging/` | `magpie` | 原 magpie 应用打包，保持不动 |
-| `panel/` | `magpie-dashboard` | 独立伴生面板「magpie 面板」，只读监控原应用 |
+| `panel/` | `magpie-dashboard` | 独立伴生面板（显示名 `magpie`），只读监控原应用 |
 
 - 上游 magpie 二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前发布版本：面板 `1.0.0`（tag `v1.0.0`）
+- 当前发布版本：面板 `1.0.1`（tag `v1.0.1`）
 
 ## 2. 不可破坏的约束
 
@@ -81,13 +81,13 @@ python3 -m unittest discover -s panel/tests -v
 # 构建面板 fpk（需要 Linux；fnpack 为 Linux 二进制）
 bash panel/build.sh
 # 产物：
-# dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk
+# dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk
 # dist/fnos-all/SHA256SUMS
 
 # 校验构建产物
 (cd dist/fnos-all && shasum -a 256 -c SHA256SUMS)
-tar -tzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk
-tar -xOzf dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk
+tar -xOzf dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk app.tgz | tar -tzf -
 ```
 
 本地运行后端（不经过 fnOS 网关，仅开发用）：
@@ -117,7 +117,7 @@ python3 panel/app/server.py
   - 面板同时展示运行版本、应用包版本、面板版本和最新版本。
 - 更新检查：
   - 面板自身：`FateLightX/magpie-fnos` 中含 `magpie-dashboard-*.fpk` 的 Release（`PANEL_FPK_REPO`）
-  - fnOS 应用包：`YUNXI-fi/magpie-fnos`（及发布仓库）中含 `magpie-<ver>-fnos-*.fpk` 的 Release（`PANEL_ORIGINAL_FPK_REPO`）；仅面板资产的 `v1.0.0` Release 不得与主包 `0.1.4409` 比较
+  - fnOS 应用包：`YUNXI-fi/magpie-fnos`（及发布仓库）中含 `magpie-<ver>-fnos-*.fpk` 的 Release（`PANEL_ORIGINAL_FPK_REPO`）；仅面板资产的 `v1.0.1` Release 不得与主包 `0.1.4409` 比较
   - 上游内核：`yetone/magpie-releases`
   - 只读、缓存、并发请求；不触发 magpie 自更新。
 

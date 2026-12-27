@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 PANEL_NAME = "magpie-dashboard"
-DEFAULT_PANEL_VERSION = "1.0.0"
+DEFAULT_PANEL_VERSION = "1.0.1"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -1010,7 +1010,7 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
 
     # Main fnOS package updates are only considered from releases that actually
     # carry a main magpie-<version>-fnos-{x86,arm64}.fpk asset. Panel-only
-    # releases (for example v1.0.0) must not be compared with magpie package
+    # releases (for example v1.0.1) must not be compared with magpie package
     # versions such as 0.1.4409.
     best_main: Optional[Tuple[Tuple[int, ...], str, Dict[str, Any], Dict[str, Any]]] = None
     for releases in (stable_releases(panel_releases), stable_releases(original_releases)):

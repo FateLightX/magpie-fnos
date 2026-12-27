@@ -1,8 +1,8 @@
 appname               = magpie-dashboard
-version               = 1.0.0
-display_name          = magpie 面板
+version               = 1.0.1
+display_name          = magpie
 desc                  = magpie 的独立伴生监控面板：显示运行版本、CPU/内存占用、运行时间、架构与依赖，可打开网页/仓库并检查更新，不修改原 magpie 应用目录。
-changelog             = v1.0.0：首次发布独立伴生面板，支持运行状态、版本、资源、运行时间、架构、依赖、快捷链接和更新检查。
+changelog             = v1.0.1：应用显示名与界面标题由“magpie 面板”改为“magpie”，应用目录、入口与功能不变。
 platform              = all
 source                = thirdparty
 maintainer            = yetone

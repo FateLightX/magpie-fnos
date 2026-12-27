@@ -20,7 +20,7 @@ read_panel_version() {
 }
 
 PANEL_VERSION="${TRIM_APPVER:-$(read_panel_version)}"
-[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.0"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.1"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
 

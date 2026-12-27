@@ -608,6 +608,7 @@ class PackagingTests(unittest.TestCase):
         manifest = srv.parse_manifest(ROOT / "panel" / "manifest")
         self.assertEqual(manifest["appname"], "magpie-dashboard")
         self.assertEqual(manifest["version"], (ROOT / "panel" / "VERSION").read_text().strip())
+        self.assertEqual(manifest["display_name"], "magpie")
         self.assertEqual(manifest["platform"], "all")
         self.assertEqual(manifest["micro_app"], "true")
         self.assertEqual(manifest["checkport"], "false")
@@ -615,6 +616,7 @@ class PackagingTests(unittest.TestCase):
         ui = json.loads((ROOT / "panel" / "app" / "ui" / "config").read_text())
         self.assertEqual(list(ui[".url"].keys()), ["magpie-dashboard.main"])
         entry = ui[".url"]["magpie-dashboard.main"]
+        self.assertEqual(entry["title"], "magpie")
         self.assertEqual(entry["gatewaySocket"], "app.sock")
         self.assertEqual(entry["gatewayPrefix"], "/app/magpie-dashboard")
         self.assertEqual(entry["url"], "/app/magpie-dashboard/")

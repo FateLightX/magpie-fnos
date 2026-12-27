@@ -4,7 +4,7 @@
 
 ## 目标
 
-在 **不修改原 magpie 应用目录** 的前提下，为 `YUNXI-fi/magpie-fnos` 增加一个 fnOS 独立伴生面板 `magpie-dashboard`（显示名「magpie 面板」），展示运行版本、资源占用、运行时间、架构、依赖、服务状态、快捷链接和只读更新检查。
+在 **不修改原 magpie 应用目录** 的前提下，为 `YUNXI-fi/magpie-fnos` 增加一个 fnOS 独立伴生面板 `magpie-dashboard`（显示名 `magpie`），展示运行版本、资源占用、运行时间、架构、依赖、服务状态、快捷链接和只读更新检查。
 
 发布仓库：`https://github.com/FateLightX/magpie-fnos`  
 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`  
@@ -84,7 +84,7 @@ panel/app/server.py（Python 3 stdlib）
 - `panel.version`：面板 fpk 版本（`panel/VERSION` / `TRIM_APPVER`）。
 - 上游最新：`yetone/magpie-releases` 最新 Release。
 - 面板最新：发布仓库中含 `magpie-dashboard-*.fpk` 的 Release。
-- fnOS 应用包最新：发布仓库与原打包仓库中，含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release；仅面板资产的 `v1.0.0` Release 不会参与主包版本比较。
+- fnOS 应用包最新：发布仓库与原打包仓库中，含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release；仅面板资产的 `v1.0.1` Release 不会参与主包版本比较。
 - 检查更新是只读的；升级必须走新的 fpk + 应用中心/安装命令，不能触发 magpie 自更新。
 
 ## 开发命令
@@ -98,7 +98,7 @@ python3 -m unittest discover -s panel/tests -v
 
 # Linux/CI 构建 fpk
 bash panel/build.sh
-# → dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk + SHA256SUMS
+# → dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk + SHA256SUMS
 ```
 
 静态预览：`preview/index.html`（模拟数据）；本地后端调试：`PANEL_PORT=8788 PANEL_ALLOW_NO_AUTH=1 ... python3 panel/app/server.py`。

@@ -1,7 +1,7 @@
 {
   ".url": {
     "magpie-dashboard.main": {
-      "title": "magpie 面板",
+      "title": "magpie",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
       "microApp": true,

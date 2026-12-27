@@ -1,5 +1,5 @@
 #!/bin/bash
-# 构建 magpie 面板伴生 fpk，不修改原 packaging/ 目录。
+# 构建 magpie 伴生面板 fpk，不修改原 packaging/ 目录。
 # 用法：bash panel/build.sh
 set -euo pipefail
 

@@ -1,6 +1,6 @@
-# magpie 面板（fnOS 伴生 fpk）
+# magpie 伴生面板（fnOS fpk）
 
-独立伴生应用 `magpie-dashboard`，在不修改原 `magpie` 应用目录的前提下，提供运行状态、版本、资源占用、运行时间、架构、依赖、快捷链接和更新检查。
+独立伴生应用 `magpie-dashboard`（桌面显示名 `magpie`），在不修改原 `magpie` 应用目录的前提下，提供运行状态、版本、资源占用、运行时间、架构、依赖、快捷链接和更新检查。
 
 ## 目录不变约定
 
@@ -45,10 +45,10 @@ dist/fnos-all/SHA256SUMS
 ## 安装
 
 ```bash
-appcenter-cli install-fpk dist/fnos-all/magpie-dashboard-1.0.0-fnos-all.fpk
+appcenter-cli install-fpk dist/fnos-all/magpie-dashboard-1.0.1-fnos-all.fpk
 ```
 
-安装后桌面会出现「magpie 面板」图标，入口为 `/app/magpie-dashboard/`。原 magpie 图标和目录不变。
+安装后桌面会出现「magpie」图标，入口为 `/app/magpie-dashboard/`。原 magpie 图标和目录不变。
 
 ## 运行方式
 

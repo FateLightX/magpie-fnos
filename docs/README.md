@@ -9,4 +9,5 @@
 | [panel-api.md](panel-api.md) | 前端/后端/测试 | API 契约、字段、错误码、curl 示例 |
 | [panel-development.md](panel-development.md) | 开发者 | 本地开发、测试、fpk 构建、发布、排障 |
 | [releases/panel-v1.0.0.md](releases/panel-v1.0.0.md) | 发布/用户 | v1.0.0 Release 说明 |
+| [releases/panel-v1.0.1.md](releases/panel-v1.0.1.md) | 发布/用户 | v1.0.1 Release 说明（显示名改为 magpie） |
 | [panel/README.md](../panel/README.md) | 用户 | 面板安装与功能说明 |

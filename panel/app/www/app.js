@@ -195,7 +195,7 @@
     var bun = deps.bun || {};
     var binary = deps.binary || {};
 
-    $('panelVersion').textContent = '面板 v' + (panel.version || '1.0.0');
+    $('panelVersion').textContent = 'v' + (panel.version || '1.0.1');
     $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie-dashboard';
 
     var health = magpie.health || 'stopped';
@@ -335,7 +335,7 @@
     $('fnosLink').href = safeUrl(fnos.release_url, 'https://github.com/FateLightX/magpie-fnos/releases');
 
     var panel = update.panel || {};
-    var currentPanel = panel.current || (state.status && state.status.panel && state.status.panel.version) || '1.0.0';
+    var currentPanel = panel.current || (state.status && state.status.panel && state.status.panel.version) || '1.0.1';
     if (panel.latest) {
       if (panel.has_update === true) {
         setStatusTag($('panelTag'), '有新版', 'amber');

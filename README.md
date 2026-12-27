@@ -72,9 +72,9 @@ packaging/
 dist/                     # 构建产物（已忽略）
 ```
 
-## 伴生面板（magpie 面板）
+## 伴生面板
 
-仓库新增独立伴生 fpk `panel/`（`appname=magpie-dashboard`），不修改原 `magpie` 应用目录、数据目录和 `3430/3425` 端口，提供运行版本、CPU/内存占用、运行时间、架构、依赖、快捷链接和只读更新检查。
+仓库新增独立伴生 fpk `panel/`（`appname=magpie-dashboard`，桌面显示名 `magpie`），不修改原 `magpie` 应用目录、数据目录和 `3430/3425` 端口，提供运行版本、CPU/内存占用、运行时间、架构、依赖、快捷链接和只读更新检查。
 
 在 Linux 或 CI 中构建：
 

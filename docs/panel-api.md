@@ -33,7 +33,7 @@
 {
   "ok": true,
   "name": "magpie-dashboard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "gateway_prefix": "/app/magpie-dashboard"
 }
 ```
@@ -157,7 +157,7 @@
   "status": {
     "panel": {
       "name": "magpie-dashboard",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "gateway_prefix": "/app/magpie-dashboard"
     },
     "magpie": {
@@ -240,18 +240,18 @@
         "asset_url": "https://github.com/YUNXI-fi/magpie-fnos/releases/download/v0.1.4409/magpie-0.1.4409-fnos-x86.fpk"
       },
       "panel": {
-        "current": "1.0.0",
-        "latest": "1.0.0",
+        "current": "1.0.1",
+        "latest": "1.0.1",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.0",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.0/magpie-dashboard-1.0.0-fnos-all.fpk"
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.1",
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.1/magpie-dashboard-1.0.1-fnos-all.fpk"
       }
     }
   }
 }
 ```
 
-> `fnos` 只从含主包资产（`magpie-<ver>-fnos-{x86,arm64}.fpk`）的 Release 中取最高主包版本；发布仓库的纯面板 Release（如 `v1.0.0`）不会参与主包版本比较。`panel` 则从发布仓库的 `magpie-dashboard-*.fpk` 资产中取最高面板版本。
+> `fnos` 只从含主包资产（`magpie-<ver>-fnos-{x86,arm64}.fpk`）的 Release 中取最高主包版本；发布仓库的纯面板 Release（如 `v1.0.1`）不会参与主包版本比较。`panel` 则从发布仓库的 `magpie-dashboard-*.fpk` 资产中取最高面板版本。
 
 ## 5. POST /api/check-update
 
@@ -285,11 +285,11 @@
       "asset_url": "https://github.com/YUNXI-fi/magpie-fnos/releases/download/v0.1.4409/magpie-0.1.4409-fnos-x86.fpk"
     },
     "panel": {
-      "current": "1.0.0",
-      "latest": "1.0.0",
+      "current": "1.0.1",
+      "latest": "1.0.1",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.0",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.0/magpie-dashboard-1.0.0-fnos-all.fpk"
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.1",
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.1/magpie-dashboard-1.0.1-fnos-all.fpk"
     }
   }
 }
