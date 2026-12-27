@@ -19,6 +19,7 @@ PANEL_PID="${DATA_DIR}/panel.pid"
 SOCKET_PATH="${TRIM_APPDEST_SOCK:-${APP_DIR}/app.sock}"
 PORT="${TRIM_SERVICE_PORT:-3430}"
 GATEWAY_PREFIX="/app/${APP_NAME}"
+MAGPIE_REPO="${MAGPIE_REPO:-https://github.com/yetone/magpie-releases}"
 
 read_manifest_version() {
     local manifest="${CMD_DIR}/../manifest"
@@ -27,8 +28,104 @@ read_manifest_version() {
     fi
 }
 
+magpie_arch() {
+    local machine
+    machine="$(uname -m 2>/dev/null || true)"
+    case "${machine}" in
+        x86_64|amd64) echo amd64 ;;
+        aarch64|arm64) echo arm64 ;;
+        *)
+            local platform
+            platform="$(read_manifest_platform)"
+            case "${platform}" in
+                x86|amd64) echo amd64 ;;
+                arm|arm64) echo arm64 ;;
+                *) echo amd64 ;;
+            esac
+            ;;
+    esac
+}
+
+read_manifest_platform() {
+    local manifest="${CMD_DIR}/../manifest"
+    if [ -r "${manifest}" ]; then
+        sed -n 's/^platform[[:space:]]*=[[:space:]]*//p' "${manifest}" | head -n 1 | tr -d '[:space:]'
+    fi
+}
+
+magpie_release_tag() {
+    curl -sSL --retry 3 --retry-delay 2 --connect-timeout 10 --max-time 20 \
+        -o /dev/null -w '%{url_effective}' \
+        "${MAGPIE_REPO}/releases/latest" 2>/dev/null |
+        sed -n 's#.*/releases/tag/v##p' | head -n 1
+}
+
+sha256_file() {
+    local file=$1
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "${file}" | awk '{print $1}'
+    else
+        shasum -a 256 "${file}" | awk '{print $1}'
+    fi
+}
+
+download_file() {
+    local url=$1 out=$2
+    rm -f "${out}.part"
+    curl -fL --retry 5 --retry-delay 3 --connect-timeout 10 --max-time 180 \
+        -o "${out}.part" "${url}" || return 1
+    mv -f "${out}.part" "${out}"
+}
+
+update_magpie() {
+    if [ "${MAGPIE_UPDATE_OFF:-}" = "1" ]; then
+        log_msg "magpie auto-update skipped (MAGPIE_UPDATE_OFF=1)"
+        return 0
+    fi
+    local tag version arch asset tmp sha_file expected actual
+    tag="$(magpie_release_tag)"
+    if [ -z "${tag}" ]; then
+        log_msg "magpie latest version query failed; keeping existing binary"
+        return 1
+    fi
+    version="${tag#v}"
+    arch="$(magpie_arch)"
+    asset="magpie-cli-linux-${arch}"
+    if [ -x "${BIN}" ] && [ -f "${DATA_DIR}/magpie.version" ] &&
+        [ "$(cat "${DATA_DIR}/magpie.version" 2>/dev/null | tr -d '[:space:]')" = "${version}" ]; then
+        log_msg "magpie ${version} is already installed"
+        return 0
+    fi
+    mkdir -p "${DATA_DIR}/bin"
+    tmp="${DATA_DIR}/bin/${asset}.${version}.download"
+    sha_file="${DATA_DIR}/bin/SHA256SUMS.${version}"
+    log_msg "downloading magpie ${version} ${asset} from ${MAGPIE_REPO}"
+    if ! download_file "${MAGPIE_REPO}/releases/download/v${version}/${asset}" "${tmp}"; then
+        log_msg "magpie ${version} download failed; keeping existing binary"
+        return 1
+    fi
+    if ! download_file "${MAGPIE_REPO}/releases/download/v${version}/SHA256SUMS" "${sha_file}"; then
+        log_msg "magpie ${version} checksum download failed; keeping existing binary"
+        rm -f "${tmp}"
+        return 1
+    fi
+    expected="$(awk -v asset="${asset}" '$2 == asset {print $1}' "${sha_file}" 2>/dev/null)"
+    actual="$(sha256_file "${tmp}")"
+    if [ -z "${expected}" ] || [ "${expected}" != "${actual}" ]; then
+        log_msg "magpie ${version} checksum mismatch; keeping existing binary"
+        rm -f "${tmp}" "${sha_file}"
+        return 1
+    fi
+    chmod 0755 "${tmp}"
+    cp -f "${tmp}" "${BIN}"
+    rm -f "${tmp}" "${sha_file}"
+    printf '%s\n' "${version}" > "${DATA_DIR}/magpie.version"
+    log_msg "installed magpie ${version} (${asset})"
+    return 0
+}
+
 PANEL_VERSION="${TRIM_APPVER:-$(read_manifest_version)}"
-[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.2"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.3"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
 
@@ -324,6 +421,13 @@ start_app() {
         stop_app
     fi
     rm -f "${PID_FILE}" "${PANEL_PID}" "${SOCKET_PATH}" 2>/dev/null || true
+    if ! update_magpie; then
+        if [ ! -x "${BIN}" ]; then
+            fail_start "magpie 自动更新失败且无可用二进制，请检查网络或日志 ${LOG_FILE}"
+            return 1
+        fi
+        log_msg "warning: magpie auto-update failed, continuing with existing binary"
+    fi
     if ! start_magpie; then
         fail_start "magpie 启动失败，请查看日志 ${LOG_FILE}"
         stop_app

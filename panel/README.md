@@ -17,7 +17,7 @@
 
 ## 功能
 
-- 运行版本（magpie 二进制 / 本地网关）与 fnOS 应用包版本分开显示
+- 运行版本（magpie 二进制 / 本地网关）与 fnOS 壳包版本分开显示
 - CPU 占用、RSS 内存占用、运行时间、进程 PID、模型数量
 - 主机架构、二进制 ELF 架构、fpk 平台、静态/动态链接
 - `install_dep_apps` 依赖、Bun 运行时路径与版本
@@ -34,7 +34,7 @@
 bash packaging/build.sh
 ```
 
-脚本会自动下载 magpie 二进制与 Linux 版 `fnpack 1.2.3`，输出：
+脚本只下载 Linux 版 `fnpack 1.2.3`，不再把 magpie 二进制打进 fpk，输出：
 
 ```text
 dist/fnos-x86/magpie-<版本>-fnos-x86.fpk
@@ -45,14 +45,12 @@ dist/SHA256SUMS
 可用环境变量：
 
 - `PKG_VERSION`：覆盖 `packaging/VERSION`
-- `MAGPIE_VERSION`：上游二进制版本（默认 `0.1.4405`）
-- `MAGPIE_CACHE`：下载与临时构建缓存目录
 - `FNPACK`：指定 `fnpack` 可执行文件
 
 ## 安装与升级
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.2-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk
 ```
 
 安装后桌面仍只有一个「magpie」图标，点击打开内置面板。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
@@ -60,6 +58,7 @@ appcenter-cli install-fpk magpie-1.0.2-fnos-x86.fpk
 ## 运行方式
 
 - `packaging/cmd/main` 同时启动 magpie 与面板；`status` 要求两个进程存活且 `/api/health` 返回 200。
+- 启动前自动查询 `yetone/magpie-releases/releases/latest`，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验后替换 `${TRIM_APPDEST}/magpie`；已安装同版本时跳过；网络/校验失败保留旧二进制继续启动（`MAGPIE_UPDATE_OFF=1` 可跳过，`MAGPIE_REPO` 可覆盖仓库地址）。
 - 面板为 Python 3 标准库后端 + 静态前端，无第三方 Python 依赖；`platform` 跟随 fpk 的 `x86` / `arm`。
 - 面板通过 fnOS 统一网关提供入口：`micro_app=true`、`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`。
 - 除 `/api/health` 外，`/api/*` 要求 fnOS 网关传入的 `X-Trim-Userid`；静态资源允许直接加载。
@@ -82,7 +81,7 @@ appcenter-cli install-fpk magpie-1.0.2-fnos-x86.fpk
 - 更新检查只请求 GitHub API 并缓存结果，不执行 `magpie update` 或 `/api/update/install`，不会触发上游自更新。
 - 主包只接受 `magpie-<version>-fnos-{x86,arm64}.fpk` 资产；旧 `magpie-dashboard-*.fpk` 不会被当成当前应用包。
 - 上游有新版本时提示“需重新打包 fpk”；fnOS 应用包升级应通过应用中心/新的 fpk 完成。
-- 当前 `magpie` 包内二进制版本可能与 fpk 包版本不同（例如包 `1.0.2` 内置内核 `0.1.4405`），面板会分开显示。
+- 壳包版本与上游运行版本分开显示；运行版本以自动下载的最新上游二进制为准。
 
 ## 测试
 

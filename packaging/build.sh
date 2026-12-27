@@ -1,9 +1,7 @@
 #!/bin/bash
-# 构建 magpie 的 fnOS 原生应用包（.fpk），内置控制面板，双架构输出到 dist/fnos-<架构>/
+# 构建 magpie 的 fnOS 原生壳包：只带启动脚本和控制面板，magpie 二进制在启动时自动下载最新上游版本。
 # 用法：bash packaging/build.sh
 #   PKG_VERSION     应用包版本（默认读取 packaging/VERSION）
-#   MAGPIE_VERSION  上游二进制版本（默认 0.1.4405）
-#   MAGPIE_CACHE    下载缓存目录（默认 ~/.cache/magpie-fpk，不写入仓库）
 set -euo pipefail
 
 APP_NAME=magpie
@@ -13,8 +11,7 @@ CACHE=${MAGPIE_CACHE:-${HOME}/.cache/magpie-fpk}
 DIST="${ROOT}/dist"
 FNPACK_VERSION=1.2.3
 PKG_VERSION=${PKG_VERSION:-$(tr -d '[:space:]' < "${SRC}/VERSION")}
-PKG_VERSION=${PKG_VERSION:-1.0.2}
-MAGPIE_VERSION=${MAGPIE_VERSION:-0.1.4405}
+PKG_VERSION=${PKG_VERSION:-1.0.3}
 
 mkdir -p "${CACHE}" "${DIST}"
 
@@ -49,21 +46,17 @@ if [ -z "${FNPACK}" ]; then
 fi
 
 build_arch() {
-    local arch=$1 platform=$2 outdir=$3
-    local bin="${CACHE}/magpie-cli-linux-${arch}-${MAGPIE_VERSION}"
-    download "https://github.com/yetone/magpie-releases/releases/download/v${MAGPIE_VERSION}/magpie-cli-linux-${arch}" "${bin}"
-
+    local platform=$2 outdir=$3
     local work="${CACHE}/build-${outdir}"
     rm -rf "${work}"
     mkdir -p "${work}"
     cp -R "${SRC}/." "${work}/"
-    cp "${bin}" "${work}/app/magpie"
     mkdir -p "${work}/app/panel"
     cp "${ROOT}/panel/app/server.py" "${work}/app/panel/server.py"
     cp -R "${ROOT}/panel/app/www" "${work}/app/panel/www"
     find "${work}/app/panel" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
     find "${work}/app/panel" -name '*.pyc' -delete 2>/dev/null || true
-    chmod +x "${work}/app/magpie" "${work}/app/panel/server.py" "${work}"/cmd/*
+    chmod +x "${work}/app/panel/server.py" "${work}"/cmd/*
     sed -E \
         -e "s/^version[[:space:]]*=.*/version=${PKG_VERSION}/" \
         -e "s/^platform[[:space:]]*=.*/platform=${platform}/" \

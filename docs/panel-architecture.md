@@ -4,9 +4,10 @@
 
 ## 1. 设计目标与边界
 
-- 只发布一个 fnOS 应用：`appname=magpie`，覆盖升级之前安装的 `YUNXI-fi/magpie-fnos` magpie。
+- 只发布一个 fnOS 壳包：`appname=magpie`，覆盖升级之前安装的 `YUNXI-fi/magpie-fnos` magpie。
 - 保持应用目录 `/var/apps/magpie`、数据目录 `/vol1/@appdata/magpie`、端口 `3430` / `3425`、桌面入口 `magpie.main` 不变。
-- 控制面板以工作目录 `app/panel/`（安装后 `target/panel/`）形式内嵌进 fpk，不再生成独立 `magpie-dashboard` 应用包。
+- 控制面板以工作目录 `app/panel/`（安装后 `target/panel/`）形式内嵌进壳包，不再生成独立 `magpie-dashboard` 应用包。
+- 壳包不内置 magpie 二进制；`cmd/main start` 在启动前自动查询 `yetone/magpie-releases/releases/latest`，下载并校验最新二进制。
 - 面板是**只读监控与检查工具**：不修改 magpie 文件、不读取密钥、不触发自更新、不自动安装 fpk。
 - 面板通过 fnOS 统一网关（Unix socket）提供入口，不额外暴露 TCP 端口。
 
@@ -35,7 +36,8 @@ target/panel/server.py（Python 3 stdlib）
   ├─ 探测 Bun：/var/apps/bunjs/target/bin/bun 或 /var/apps/*/target/bin/bun
   └─ GitHub API：发布仓库 + 原打包仓库 + yetone/magpie-releases
 
-同一个 fpk 的另一个进程：
+同一个壳包的另一个进程：
+  ├─ /var/apps/magpie/cmd/main start 先自动下载最新 magpie 二进制（SHA-256 校验）
   └─ /var/apps/magpie/target/magpie web --addr 0.0.0.0:3430 --no-open
 ```
 
@@ -108,12 +110,12 @@ target/panel/server.py（Python 3 stdlib）
 
 | 命令 | 行为 | 退出码 |
 |------|------|--------|
-| `start` | 已运行则直接成功；否则清理陈旧 PID/socket，启动 magpie 并等待进程存活与 3430 端口可达，再启动面板并等待 `/api/health` 200；端口占用时失败并清理 | 0 成功 / 1 失败 |
+| `start` | 已运行则直接成功；否则清理陈旧 PID/socket，查询上游最新 Release，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS` 校验后替换 `${TRIM_APPDEST}/magpie`；网络/校验失败保留旧二进制继续启动；再启动 magpie 并等待进程存活与 3430 端口可达，最后启动面板并等待 `/api/health` 200 | 0 成功 / 1 失败 |
 | `stop` | 先停面板（TERM→10s→KILL），再停 magpie（TERM→15s→KILL），清理 PID/socket | 0 |
 | `restart` | `stop` 后 `start` | 跟随 `start` |
 | `status` | magpie 进程存活 + 3430 端口可达 + 面板进程存活 + `/api/health` 200 | 0 运行 / 3 未运行 |
 
-关键函数：`find_python`、`read_pid_file`、`pid_cmdline_has`、`magpie_running`、`panel_running`、`health_check`、`port_check`、`status_app`、`start_magpie`、`start_panel`、`stop_app`。
+关键函数：`magpie_release_tag`、`magpie_arch`、`download_file`、`sha256_file`、`update_magpie`、`find_python`、`read_pid_file`、`pid_cmdline_has`、`magpie_running`、`panel_running`、`health_check`、`port_check`、`status_app`、`start_magpie`、`start_panel`、`stop_app`。
 
 `start` 失败时会停止已经启动的另一半进程，避免只留下 magpie 或面板。
 
@@ -125,7 +127,9 @@ target/panel/server.py（Python 3 stdlib）
 | `TRIM_APPDEST` | app 内容目录 | `/var/apps/magpie/target` |
 | `TRIM_PKGVAR` | 数据目录 | `/var/apps/magpie/var` |
 | `TRIM_APPDEST_SOCK` | 网关 socket | `${TRIM_APPDEST}/app.sock` |
-| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.2` |
+| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.3` |
+| `MAGPIE_REPO` | 上游 Release 仓库 | `https://github.com/yetone/magpie-releases` |
+| `MAGPIE_UPDATE_OFF` | 设为 `1` 跳过启动自动更新 | 未设置 |
 
 `cmd/main` 会传递 `GATEWAY_PREFIX=/app/magpie`、`WWW_DIR`、`SOCKET_PATH`、`PANEL_DATA_DIR`、`PANEL_VERSION`、`TRIM_APPDEST`、`TRIM_PKGVAR`、`TRIM_APPNAME` 给 Python 进程；magpie 进程保留原有 `HOME`、XDG、`MAGPIE_WEB_KEY` 和 Bun 解析逻辑。
 

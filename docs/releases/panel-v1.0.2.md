@@ -1,5 +1,7 @@
 # magpie v1.0.2
 
+> 历史版本：v1.0.2 是内置 magpie 二进制的合并包；当前壳包 v1.0.3 改为启动时自动下载最新 magpie。
+
 把 fnOS 控制面板直接合并进原 `magpie` 应用包。安装该版本会覆盖升级之前安装的 `YUNXI-fi/magpie-fnos` magpie，不会新增第二个应用。
 
 ## 主要变化

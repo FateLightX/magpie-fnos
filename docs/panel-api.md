@@ -21,7 +21,7 @@
 {
   "ok": true,
   "name": "magpie-panel",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "gateway_prefix": "/app/magpie"
 }
 ```
@@ -36,7 +36,7 @@
   "status": {
     "panel": {
       "name": "magpie-panel",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "gateway_prefix": "/app/magpie"
     },
     "magpie": {
@@ -44,7 +44,7 @@
       "health": "healthy",
       "pid": 12842,
       "version": "0.1.4405",
-      "package_version": "1.0.2",
+      "package_version": "1.0.3",
       "serves": "web",
       "models": 3,
       "started_at": "2026-12-24T06:12:00Z",
@@ -111,19 +111,19 @@
         "published_at": "2026-12-27T20:25:25Z"
       },
       "fnos": {
-        "current": "1.0.2",
-        "latest": "1.0.2",
+        "current": "1.0.3",
+        "latest": "1.0.3",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.2",
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
         "published_at": "2026-12-27T21:50:00Z",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.2/magpie-1.0.2-fnos-x86.fpk"
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
       },
       "panel": {
-        "current": "1.0.2",
-        "latest": "1.0.2",
+        "current": "1.0.3",
+        "latest": "1.0.3",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.2",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.2/magpie-1.0.2-fnos-x86.fpk"
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
       }
     }
   }
@@ -179,19 +179,19 @@
       "published_at": "2026-12-27T20:25:25Z"
     },
     "fnos": {
-      "current": "1.0.2",
-      "latest": "1.0.2",
+      "current": "1.0.3",
+      "latest": "1.0.3",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.2",
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
       "published_at": "2026-12-27T21:50:00Z",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.2/magpie-1.0.2-fnos-x86.fpk"
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
     },
     "panel": {
-      "current": "1.0.2",
-      "latest": "1.0.2",
+      "current": "1.0.3",
+      "latest": "1.0.3",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.2",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.2/magpie-1.0.2-fnos-x86.fpk"
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
     }
   }
 }
@@ -215,7 +215,7 @@
 注意：
 
 - 网络失败时 HTTP 仍为 `200`，但 `update.ok=false` 且 `update.error` 非空；服务端保留上一次缓存的 `latest`/`release_url`。
-- 上游有新版本时 `upstream.has_update=true`，仅提示“需重新打包 fpk”，不会下载或替换二进制。
+- 上游有新版本时 `upstream.has_update=true`，仅提示；真正的二进制下载由 `packaging/cmd/main start` 在启动时完成（校验 SHA-256），`/api/check-update` 不下载也不替换。
 - `fnos` 同时检查 `PANEL_FPK_REPO`（默认 `FateLightX/magpie-fnos`）与 `PANEL_ORIGINAL_FPK_REPO`（默认 `YUNXI-fi/magpie-fnos`），只接受主包资产。
 - 服务端不会调用 magpie 自更新或安装接口。
 

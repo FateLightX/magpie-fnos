@@ -4,7 +4,7 @@
 
 ## 目标
 
-在 `YUNXI-fi/magpie-fnos` 基础上维护**一个** fnOS 应用包 `magpie`：把原 magpie 网关/网页和只读控制面板合并到同一个 `appname=magpie` 的 fpk 中，覆盖升级之前安装的 magpie，而不是另建 `magpie-dashboard` 应用。
+在 `YUNXI-fi/magpie-fnos` 基础上维护**一个** fnOS 壳包 `magpie`：`appname=magpie`，包内只有启动脚本和只读控制面板，启动时自动查询并下载上游最新 magpie（校验 SHA-256），覆盖升级之前安装的 magpie，而不是另建 `magpie-dashboard` 应用。
 
 发布仓库：`https://github.com/FateLightX/magpie-fnos`
 
@@ -12,14 +12,14 @@
 
 上游二进制：`https://github.com/yetone/magpie-releases`
 
-当前版本：`1.0.2`（tag `v1.0.2`）
+当前版本：`1.0.3`（tag `v1.0.3`）
 
 ## 单应用模型
 
 | 项目 | 当前值 |
 |------|--------|
 | `appname` | `magpie` |
-| 打包目录 | `packaging/` |
+| 打包目录 | `packaging/`（壳包，不内置 magpie 二进制） |
 | 面板源码 | `panel/app/`，构建时进入 fpk 的 `target/panel/` |
 | 安装目录 | `/var/apps/magpie`、`/var/apps/magpie/target` |
 | 数据目录 | `/vol1/@appdata/magpie`（`/var/apps/magpie/var` 软链） |
@@ -61,7 +61,7 @@ panel/app/server.py（Python 3 stdlib）
         ├─ /var/apps/magpie/manifest       包版本、platform、install_dep_apps
         ├─ <data>/home/.config/magpie/gateway.json  started/version/pid
         ├─ /proc/<pid>/stat|status          CPU、RSS、线程、启动时间
-        ├─ /var/apps/magpie/target/magpie   ELF 架构/静态链接、--version 回退
+        ├─ /var/apps/magpie/target/magpie   cmd/main 启动时自动下载最新上游二进制，ELF 架构/静态链接、--version 回退
         ├─ /var/apps/bunjs/target/bin/bun   Bun 路径/版本
         └─ GitHub Releases API              上游内核 / fnOS 应用包最新版本
 ```
@@ -71,7 +71,7 @@ panel/app/server.py（Python 3 stdlib）
 | 字段 | 来源 | 说明 |
 |------|------|------|
 | 运行版本 | 网关 `GET /` `.version`，回退 `gateway.json` / `magpie --version` | 不把 manifest 当运行版本 |
-| 应用包版本 | `/var/apps/magpie/manifest` `version` | 当前为 `1.0.2`，内核仍可能不同 |
+| 应用包版本 | `/var/apps/magpie/manifest` `version` | 当前为 `1.0.3`（壳包版本），运行版本以自动下载的上游二进制为准 |
 | PID / 模型数 / serves | 网关 `GET /`（回环请求返回 pid/serves） | 回退 `gateway.json` / `app.pid` / `/proc` 扫描 |
 | CPU | `/proc/<pid>/stat` 两次采样差值 | 单核百分比，首采 0.12s，之后 3s 轮询 |
 | 内存 | `/proc/<pid>/status` `VmRSS` + `/proc/meminfo` | RSS 字节与主机占比 |
@@ -91,7 +91,7 @@ panel/app/server.py（Python 3 stdlib）
 ## 版本与更新语义
 
 - `magpie.version`：实际运行内核版本（网关 / 二进制）。
-- `magpie.package_version`：fnOS 应用包 manifest 版本（当前 `1.0.2`）。
+- `magpie.package_version`：fnOS 壳包 manifest 版本（当前 `1.0.3`）。
 - `panel.version`：内嵌面板版本，跟随 fpk 版本。
 - 上游最新：`yetone/magpie-releases` 最新 Release。
 - fnOS 应用包最新：发布仓库与原打包仓库中，含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release。
@@ -110,8 +110,8 @@ python3 -m unittest discover -s panel/tests -v
 
 # Linux/CI 构建 fpk
 bash packaging/build.sh
-# → dist/fnos-x86/magpie-1.0.2-fnos-x86.fpk
-#   dist/fnos-arm64/magpie-1.0.2-fnos-arm64.fpk
+# → dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk
+#   dist/fnos-arm64/magpie-1.0.3-fnos-arm64.fpk
 #   dist/SHA256SUMS
 ```
 
@@ -120,7 +120,7 @@ bash packaging/build.sh
 ## 常见坑
 
 1. **覆盖升级**：必须保持 `appname=magpie`，版本高于已安装版本；不要新增 `magpie-dashboard` 应用。
-2. **包版本 ≠ 内核版本**：应用包版本来自 manifest，运行版本来自网关/二进制，不要混用。
+2. **壳包版本 ≠ 内核版本**：壳包版本来自 manifest，运行版本来自启动时自动下载的上游二进制/网关，不要混用。
 3. **网关前缀**：页面在 `/app/magpie/` 下，静态资源必须用 `./` 相对路径；服务端会剥离前缀，`/app/magpie` 会 308 到带斜杠地址。
 4. **鉴权**：除 `/api/health` 外缺少 `X-Trim-Userid` 返回 401；不要为了省事把 `PANEL_ALLOW_NO_AUTH=1` 写进 `cmd/main` 或生产 manifest。
 5. **进程区分**：`find_magpie_pid` 必须排除 `panel/server.py`，否则会把面板进程误认成 magpie。

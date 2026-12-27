@@ -8,7 +8,7 @@
 
 | 目录 | 作用 |
 |------|------|
-| `packaging/` | 唯一的 fnOS fpk 打包目录：`appname=magpie`，同时包含 magpie 网关/网页和控制面板 |
+| `packaging/` | 唯一的 fnOS fpk 打包目录：`appname=magpie` 壳包，包含生命周期脚本和控制面板；magpie 二进制在启动时自动拉取上游最新版 |
 | `panel/app/` | 内嵌控制面板源码（`server.py` + `www/`），构建时复制到工作目录 `app/panel/`，安装后位于 `target/panel/` |
 | `panel/tests/` | 自动化测试，不进入 fpk |
 | `preview/` | 静态 UI 设计预览，不进入 fpk |
@@ -17,7 +17,7 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前发布版本：`1.0.2`（tag `v1.0.2`）
+- 当前发布版本：`1.0.3`（tag `v1.0.3`）
 - 历史 `v1.0.0` / `v1.0.1` 是旧的独立 `magpie-dashboard` 面板包，仅作历史记录；不要再新增独立面板应用。
 
 ## 2. 不可破坏的约束
@@ -30,12 +30,13 @@
 2. **单包结构**
    - `packaging/manifest`：`service_port=3430`、`install_dep_apps=bunjs`、`micro_app=true`、`checkport=false`、`disable_authorization_path=true`、`desktop_applaunchname=magpie.main`。
    - `packaging/app/ui/config`：只保留一个入口 `magpie.main`；`type=iframe`、`microApp=true`、`port=""`、`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`。
-   - `packaging/build.sh` 构建 `x86` / `arm` 两个架构，产物为 `dist/fnos-x86/magpie-<version>-fnos-x86.fpk` 与 `dist/fnos-arm64/magpie-<version>-fnos-arm64.fpk`。
+   - `packaging/build.sh` 构建 `x86` / `arm` 两个架构的**壳包**，产物为 `dist/fnos-x86/magpie-<version>-fnos-x86.fpk` 与 `dist/fnos-arm64/magpie-<version>-fnos-arm64.fpk`；包内不再内置 magpie 二进制。
    - `panel/app/server.py` 和 `panel/app/www/` 只能通过 `packaging/build.sh` 复制到构建工作目录 `app/panel/`（安装后 `target/panel/`），不要恢复 `panel/manifest`、`panel/build.sh`、`panel/cmd/` 等独立包脚手架。
 3. **生命周期**
    - `packaging/cmd/main` 同时启动：
-     1. magpie：`magpie web --addr 0.0.0.0:3430 --no-open`，保持 `HOME` / XDG 目录在应用数据目录下，保留 `web.key` 逻辑。
-     2. 面板：Python 3 运行 `app/panel/server.py`，监听 `${TRIM_APPDEST}/app.sock`，前缀 `/app/magpie`。
+     1. 启动前查询 `yetone/magpie-releases/releases/latest`，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验后替换 `${TRIM_APPDEST}/magpie`；网络/校验失败保留旧二进制继续启动（`MAGPIE_UPDATE_OFF=1` 可跳过，`MAGPIE_REPO` 可覆盖仓库地址）。
+     2. magpie：`magpie web --addr 0.0.0.0:3430 --no-open`，保持 `HOME` / XDG 目录在应用数据目录下，保留 `web.key` 逻辑。
+     3. 面板：Python 3 运行 `app/panel/server.py`，监听 `${TRIM_APPDEST}/app.sock`，前缀 `/app/magpie`。
    - `status` 必须同时确认 magpie 进程、3430 端口、面板进程和 `/api/health` 200；`stop` 同时停止两者。
    - 不修改 `wizard/install` 的密钥流程和 `config/privilege` 的 `run-as: package`。
 4. **只读与安全**
@@ -71,10 +72,10 @@
 | `packaging/manifest` | fnOS 应用元数据、端口、平台、依赖、微应用开关 |
 | `packaging/app/ui/config` | 桌面入口 `magpie.main`，网关前缀 `/app/magpie` |
 | `packaging/cmd/main` | 同一应用生命周期：启动/停止 magpie 与面板 |
-| `packaging/build.sh` | 下载 magpie 二进制、嵌入面板、双架构 `fnpack` 构建与校验和 |
+| `packaging/build.sh` | 嵌入面板、双架构 `fnpack` 壳包构建与校验和（不下载 magpie 二进制） |
 | `panel/app/server.py` | Python 3 标准库后端：静态页、状态采集、更新检查、鉴权 |
 | `panel/app/www/` | 面板静态资源（`index.html` / `app.css` / `app.js` / `assets`） |
-| `panel/tests/test_server.py` | 18 项单元/集成/生命周期/打包测试 |
+| `panel/tests/test_server.py` | 19 项单元/集成/生命周期/打包测试（含自动下载校验） |
 | `panel/README.md` | 面板功能与运行说明 |
 | `preview/index.html` | 静态 UI 设计预览（模拟数据） |
 | `docs/` | AI 上下文、架构、API、开发发布、Release 说明 |
@@ -93,14 +94,14 @@ python3 -m unittest discover -s panel/tests -v
 # 构建 fpk（需要 Linux；fnpack 为 Linux 二进制）
 bash packaging/build.sh
 # 产物：
-# dist/fnos-x86/magpie-1.0.2-fnos-x86.fpk
-# dist/fnos-arm64/magpie-1.0.2-fnos-arm64.fpk
+# dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk
+# dist/fnos-arm64/magpie-1.0.3-fnos-arm64.fpk
 # dist/SHA256SUMS
 
 # 解包检查
-tar -tzf dist/fnos-x86/magpie-1.0.2-fnos-x86.fpk
-tar -xOzf dist/fnos-x86/magpie-1.0.2-fnos-x86.fpk manifest
-tar -xOzf dist/fnos-x86/magpie-1.0.2-fnos-x86.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk manifest
+tar -xOzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk app.tgz | tar -tzf -
 ```
 
 本地运行面板后端（不经过 fnOS 网关，仅开发用）：
@@ -129,10 +130,10 @@ python3 panel/app/server.py
 
 ## 7. 版本与更新语义
 
-- 运行版本（`magpie.version`）来自本地网关或二进制，不等于应用包版本。
+- 运行版本（`magpie.version`）来自本地网关或二进制，不等于应用包版本（壳包版本）。
 - 应用包版本（`magpie.package_version`）来自 `/var/apps/magpie/manifest`。
 - 面板版本（`panel.version`）跟随 fpk 版本（`TRIM_APPVER` / manifest）。
-- 上游内核：`yetone/magpie-releases` 最新 Release。
+- 上游内核：`yetone/magpie-releases` 最新 Release；`cmd/main start` 会自动下载并替换二进制。
 - fnOS 应用包：发布仓库和原打包仓库中，含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release。
 - 旧 `magpie-dashboard-*.fpk` Release 只作历史，不参与主包更新判断。
 - API 的 `update.panel` 与 `update.fnos` 指向同一个合并包版本（兼容旧字段）；前端只显示“magpie 内核”和“fnOS 应用包”两张卡。

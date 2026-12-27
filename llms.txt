@@ -1,6 +1,6 @@
 # magpie-fnos
 
-> 基于 `YUNXI-fi/magpie-fnos` 的单个 fnOS 应用包：`appname=magpie`，内置 magpie 网关/网页与只读控制面板，可覆盖升级原 magpie 应用。开发前遵守 `AGENTS.md`。
+> 基于 `YUNXI-fi/magpie-fnos` 的单个 fnOS 壳包：`appname=magpie`，内置启动脚本与只读控制面板；启动时自动查询并下载上游最新 magpie（校验 SHA-256），可覆盖升级原 magpie 应用。开发前遵守 `AGENTS.md`。
 
 ## Core
 
@@ -10,7 +10,7 @@
 - [docs/panel-architecture.md](docs/panel-architecture.md): 单包架构、生命周期、采集与安全
 - [docs/panel-api.md](docs/panel-api.md): `/api/health`、`/api/status`、`/api/check-update` 契约
 - [docs/panel-development.md](docs/panel-development.md): 本地开发、测试、fpk 构建与 Release 流程
-- [docs/releases/panel-v1.0.2.md](docs/releases/panel-v1.0.2.md): 当前版本 v1.0.2 发布说明
+- [docs/releases/panel-v1.0.3.md](docs/releases/panel-v1.0.3.md): 当前版本 v1.0.3 发布说明（壳包自动拉最新 magpie）
 - [panel/README.md](panel/README.md): 内置面板功能与运行说明
 - [preview/index.html](preview/index.html): 静态 UI 预览
 
