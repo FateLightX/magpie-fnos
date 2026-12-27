@@ -17,7 +17,7 @@
 | ARM64 | `magpie-<版本>-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
 ```
 
 这个包就是原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，会**覆盖升级**之前安装的 magpie，不会新增第二个应用：
@@ -25,13 +25,14 @@ appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk
 - 应用目录仍为 `/var/apps/magpie`、`/var/apps/magpie/target`
 - 数据目录仍为 `/vol1/@appdata/magpie`
 - Web 端口仍为 `3430`，本地网关仍为 `127.0.0.1:3425`
-- 桌面入口仍为 `magpie.main`，图标仍为 magpie 图标
+- 桌面入口仍显示为「magpie」，图标仍为 magpie 图标；面板入口为 `/app/magpie/panel/`
 
 安装时仍需填写 16–64 位网页访问密钥（字母、数字及 `. _ ~ -`）。应用依赖应用商店的 **Bun**（`install_dep_apps=bunjs`），插件运行时会复用该 Bun。
 
 ## 功能
 
-- 桌面点击「magpie」打开内置控制面板（fnOS 统一网关 `/app/magpie/`）
+- 桌面点击「magpie」打开内置控制面板（fnOS 统一网关 `/app/magpie/panel/`）
+- 面板的「打开 Web 界面」使用 `/app/magpie/`，由 `web.sock` 代理到本机 `3430`
 - 运行版本、应用包版本、PID、模型数、健康状态
 - CPU 占用、RSS 内存占用、运行时间、主机架构、二进制 ELF 信息
 - 依赖列表与 Bun 运行时版本/路径
@@ -41,8 +42,8 @@ appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk
 
 ## 使用
 
-- 控制面板：桌面点击「magpie」，或访问 `https://<nas>:5667/app/magpie/`
-- magpie 网页：`http://<设备地址>:3430`；首次访问可使用 `http://<设备地址>:3430/?k=<安装时填写的密钥>` 登录
+- 控制面板：桌面点击「magpie」，或访问 `https://<nas>:5667/app/magpie/panel/`
+- magpie 网页：面板按钮打开 `/app/magpie/`（fnOS 网关经 `web.sock` 代理到 3430）；也可访问 `http://<设备地址>:3430`
 - 本地模型网关：`http://127.0.0.1:3425`，供运行在本机的 Agent 使用
 - 数据与配置：`/vol1/@appdata/magpie`（`/var/apps/magpie/var` 指向该目录），升级后保留
 - 运行用户：`config/privilege` 使用 `run-as: package`，fnOS 映射为以 `appname` 命名的专用用户 `magpie`
@@ -58,8 +59,8 @@ bash packaging/build.sh
 脚本只下载 `fnpack 1.2.3`，把 `panel/app/` 内嵌到应用包的 `target/panel/`；**不再把 magpie 二进制打进 fpk**。输出：
 
 ```text
-dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk
-dist/fnos-arm64/magpie-1.0.3-fnos-arm64.fpk
+dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.4-fnos-arm64.fpk
 dist/SHA256SUMS
 ```
 
@@ -84,13 +85,14 @@ packaging/
 ├── build.sh              # 嵌入面板、双架构壳包构建
 ├── VERSION               # 当前应用包版本
 ├── manifest              # appname=magpie、3430、bunjs、micro_app
-├── app/ui/config         # 桌面入口 magpie.main → /app/magpie/
+├── app/ui/config         # magpie.panel → /app/magpie/panel/；magpie.web → /app/magpie/
 ├── app/ui/images/        # magpie 图标
-├── cmd/main              # 自动拉取最新 magpie，并同时管理 magpie 与面板进程
+├── cmd/main              # 自动拉取最新 magpie，并管理 magpie、Web 代理与面板
 ├── config/               # privilege（run-as=package）、resource
 └── wizard/install        # 安装时收集网页访问密钥
 panel/
 ├── app/server.py         # 面板后端（Python 3 标准库）
+├── app/web_proxy.py      # Unix socket → 127.0.0.1:3430 原始 TCP 代理
 ├── app/www/              # 面板前端静态资源
 ├── tests/                # 自动化测试
 └── README.md             # 面板说明
@@ -106,5 +108,5 @@ docs/                     # AI/开发/API/Release 文档
 - [docs/panel-architecture.md](docs/panel-architecture.md)
 - [docs/panel-api.md](docs/panel-api.md)
 - [docs/panel-development.md](docs/panel-development.md)
-- [docs/releases/panel-v1.0.3.md](docs/releases/panel-v1.0.3.md)
+- [docs/releases/panel-v1.0.4.md](docs/releases/panel-v1.0.4.md)
 - [panel/README.md](panel/README.md)

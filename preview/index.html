@@ -1296,7 +1296,7 @@
       </div>
 
       <div class="top-actions">
-        <span class="preview-badge" title="当前为静态预览，数值为模拟数据"><i></i>v1.0.3</span>
+        <span class="preview-badge" title="当前为静态预览，数值为模拟数据"><i></i>v1.0.4</span>
         <button class="icon-btn" id="refreshBtn" type="button" title="刷新数据" aria-label="刷新数据">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 11a8 8 0 0 0-14.9-3.5L4 9"/>
@@ -1317,12 +1317,12 @@
         <div class="hero-label">运行版本</div>
         <div class="hero-version">
           <span class="ver-main">v0.1.4405</span>
-          <span class="ver-package"><img src="assets/fnos.png" alt="">fnOS 包 v1.0.3</span>
+          <span class="ver-package"><img src="assets/fnos.png" alt="">fnOS 包 v1.0.4</span>
         </div>
       </div>
 
       <div class="hero-side">
-        <a class="btn btn-light" id="openWebTop" href="http://10.0.0.5:3430/" target="_blank" rel="noopener noreferrer">
+        <a class="btn btn-light" id="openWebTop" href="/app/magpie/" target="_blank" rel="noopener noreferrer">
           打开 Web 界面
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M14 4h6v6"/>
@@ -1440,9 +1440,9 @@
                 </div>
                 <div class="svc-copy">
                   <strong>Web 界面 <em>可访问</em></strong>
-                  <span>0.0.0.0:3430</span>
+                  <span>/app/magpie/</span>
                 </div>
-                <a class="mini-btn" id="openWebSide" href="http://10.0.0.5:3430/" target="_blank" rel="noopener noreferrer">打开 ↗</a>
+                <a class="mini-btn" id="openWebSide" href="/app/magpie/" target="_blank" rel="noopener noreferrer">打开 ↗</a>
               </div>
               <div class="service-item">
                 <div class="svc-badge alt" aria-hidden="true">
@@ -1481,7 +1481,7 @@
                   <strong>magpie 二进制</strong>
                   <span>Go 静态链接 · 无 libc 依赖</span>
                 </div>
-                <span class="dep-tag neutral">内置</span>
+                <span class="dep-tag neutral">运行时</span>
               </div>
             </div>
           </div>
@@ -1490,7 +1490,7 @@
         <div class="meta-line">
           <span><b>数据</b><code>/vol1/@appdata/magpie</code></span>
           <span><b>日志</b><code>service.log</code></span>
-          <span><b>入口</b><code>/app/magpie</code></span>
+          <span><b>入口</b><code>/app/magpie/panel</code></span>
         </div>
       </article>
 
@@ -1533,7 +1533,7 @@
               </span>
               <span class="status-tag green">已是最新</span>
             </div>
-            <div class="tile-main">v1.0.3</div>
+            <div class="tile-main">v1.0.4</div>
             <div class="tile-sub">已包含网关与控制面板</div>
             <a class="tile-link" href="https://github.com/FateLightX/magpie-fnos/releases" target="_blank" rel="noopener noreferrer">查看 fnOS Releases ↗</a>
           </div>
@@ -1550,7 +1550,7 @@
         ? location.hostname
         : '10.0.0.5';
       const formattedHost = host.includes(':') && !host.startsWith('[') ? '[' + host + ']' : host;
-      const webUrl = 'http://' + formattedHost + ':3430/';
+      const webUrl = '/app/magpie/';
       const gatewayUrl = 'http://127.0.0.1:3425';
 
       document.getElementById('openWebTop').href = webUrl;

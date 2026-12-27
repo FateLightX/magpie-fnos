@@ -10,15 +10,16 @@
 - [docs/panel-architecture.md](docs/panel-architecture.md): 单包架构、生命周期、采集与安全
 - [docs/panel-api.md](docs/panel-api.md): `/api/health`、`/api/status`、`/api/check-update` 契约
 - [docs/panel-development.md](docs/panel-development.md): 本地开发、测试、fpk 构建与 Release 流程
-- [docs/releases/panel-v1.0.3.md](docs/releases/panel-v1.0.3.md): 当前版本 v1.0.3 发布说明（壳包自动拉最新 magpie）
+- [docs/releases/panel-v1.0.4.md](docs/releases/panel-v1.0.4.md): 当前版本 v1.0.4 发布说明（Web 入口 `/app/magpie`，面板 `/app/magpie/panel`）
 - [panel/README.md](panel/README.md): 内置面板功能与运行说明
 - [preview/index.html](preview/index.html): 静态 UI 预览
 
 ## Key Source
 
 - [packaging/manifest](packaging/manifest): 应用元数据与 `appname=magpie`
-- [packaging/app/ui/config](packaging/app/ui/config): `magpie.main` 微应用入口
+- [packaging/app/ui/config](packaging/app/ui/config): `magpie.panel` 面板入口与隐藏 `magpie.web` Web 入口
 - [packaging/cmd/main](packaging/cmd/main): magpie 与面板生命周期
+- [panel/app/web_proxy.py](panel/app/web_proxy.py): `/app/magpie` → 3430 原始 TCP 代理
 - [packaging/build.sh](packaging/build.sh): 双架构 fpk 构建
 - [panel/app/server.py](panel/app/server.py): 面板后端
 - [panel/app/www/app.js](panel/app/www/app.js): 前端数据绑定

@@ -28,6 +28,9 @@
 
   function webUrl(port) {
     var safePort = Number(port) > 0 && Number(port) <= 65535 ? Number(port) : 3430;
+    if (location.pathname.indexOf('/app/magpie/panel') === 0) {
+      return '/app/magpie/';
+    }
     return 'http://' + formattedHost() + ':' + safePort + '/';
   }
 
@@ -195,8 +198,8 @@
     var bun = deps.bun || {};
     var binary = deps.binary || {};
 
-    $('panelVersion').textContent = 'v' + (panel.version || '1.0.3');
-    $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie';
+    $('panelVersion').textContent = 'v' + (panel.version || '1.0.4');
+    $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie/panel';
 
     var health = magpie.health || 'stopped';
     var pill = $('statusPill');
@@ -235,7 +238,9 @@
 
     var port = Number(web.port) || 3430;
     var openUrl = webUrl(port);
-    $('webAddr').textContent = web.addr || ('0.0.0.0:' + port);
+    var viaGateway = location.pathname.indexOf('/app/magpie/panel') === 0;
+    $('webAddr').textContent = viaGateway ? '/app/magpie/' : (web.addr || ('0.0.0.0:' + port));
+    $('webAddr').title = web.addr || ('0.0.0.0:' + port);
     $('webStatusTag').textContent = web.reachable ? '可访问' : '不可访问';
     $('webStatusTag').className = web.reachable ? '' : 'warn-tag';
     $('openWebTop').href = openUrl;
@@ -269,7 +274,7 @@
       : binary.static === false
         ? '动态链接二进制'
         : '二进制信息不可用';
-    setDepTag($('binaryTag'), '内置', 'neutral');
+    setDepTag($('binaryTag'), '运行时', 'neutral');
 
     $('dataDir').textContent = paths.data_dir || '—';
     $('logFile').textContent = paths.log_name || 'service.log';

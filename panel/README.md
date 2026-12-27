@@ -9,8 +9,9 @@
 - 数据目录：`/vol1/@appdata/magpie`
 - Web 界面：`0.0.0.0:3430`
 - 本地模型网关：`127.0.0.1:3425`
-- 桌面入口：`magpie.main`
-- 面板入口：fnOS 统一网关 `/app/magpie/`，Unix socket `${TRIM_APPDEST}/app.sock`
+- 桌面入口：`magpie.panel`
+- 面板入口：fnOS 统一网关 `/app/magpie/panel/`，Unix socket `${TRIM_APPDEST}/app.sock`
+- Web 入口：fnOS 统一网关 `/app/magpie/`，Unix socket `${TRIM_APPDEST}/web.sock`，由原始 TCP 代理到 `127.0.0.1:3430`
 - 图标：复用原 magpie 图标（`packaging/ICON*.PNG` 与 `panel/app/www/assets/magpie-icon.png`）
 
 旧 `panel/manifest`、`panel/build.sh`、`panel/cmd/` 等独立包脚手架已移除，避免误打出 `magpie-dashboard` 包。
@@ -50,20 +51,21 @@ dist/SHA256SUMS
 ## 安装与升级
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
 ```
 
-安装后桌面仍只有一个「magpie」图标，点击打开内置面板。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
+安装后桌面仍只有一个「magpie」图标，点击打开内置面板 `/app/magpie/panel/`。面板的「打开 Web 界面」使用 `/app/magpie/`，实际由 `web.sock` 代理到 3430。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
 
 ## 运行方式
 
-- `packaging/cmd/main` 同时启动 magpie 与面板；`status` 要求两个进程存活且 `/api/health` 返回 200。
+- `packaging/cmd/main` 同时启动 magpie、Web 代理与面板；`status` 要求三者存活、3430 可达且 `/api/health` 返回 200。
 - 启动前自动查询 `yetone/magpie-releases/releases/latest`，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验后替换 `${TRIM_APPDEST}/magpie`；已安装同版本时跳过；网络/校验失败保留旧二进制继续启动（`MAGPIE_UPDATE_OFF=1` 可跳过，`MAGPIE_REPO` 可覆盖仓库地址）。
 - 面板为 Python 3 标准库后端 + 静态前端，无第三方 Python 依赖；`platform` 跟随 fpk 的 `x86` / `arm`。
-- 面板通过 fnOS 统一网关提供入口：`micro_app=true`、`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`。
+- 面板通过 fnOS 统一网关提供入口：`micro_app=true`、`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie/panel`、`url=/app/magpie/panel/`。
+- Web 入口通过 `web.sock` 提供：`gatewaySocket=web.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`；`web_proxy.py` 做原始 TCP 转发，支持 HTTP/WebSocket。
 - 除 `/api/health` 外，`/api/*` 要求 fnOS 网关传入的 `X-Trim-Userid`；静态资源允许直接加载。
 - 面板不读取、不返回 `web.key`、`settings.json` 等敏感内容。
-- “打开 Web 界面”使用 `http://<当前 NAS 主机>:3430/` 裸链接；首次访问可能需要输入安装 magpie 时设置的密钥。
+- “打开 Web 界面”使用 `/app/magpie/`（fnOS 网关），首次访问可能需要输入安装 magpie 时设置的密钥。
 
 ## 数据来源
 
@@ -87,7 +89,7 @@ appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk
 
 ```bash
 bash -n packaging/cmd/main packaging/build.sh
-python3 -m py_compile panel/app/server.py panel/tests/test_server.py
+python3 -m py_compile panel/app/server.py panel/app/web_proxy.py panel/tests/test_server.py
 node --check panel/app/www/app.js
 python3 -m unittest discover -s panel/tests -v
 ```

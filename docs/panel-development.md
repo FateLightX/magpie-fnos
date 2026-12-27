@@ -41,7 +41,7 @@ python3 -m http.server 8000 -d preview
 ```bash
 PANEL_PORT=8788 PANEL_ALLOW_NO_AUTH=1 \
 WWW_DIR="$PWD/panel/app/www" PANEL_DATA_DIR=/tmp/magpie-panel \
-GATEWAY_PREFIX=/app/magpie \
+GATEWAY_PREFIX=/app/magpie/panel \
 python3 panel/app/server.py
 
 curl http://127.0.0.1:8788/api/health
@@ -54,9 +54,9 @@ curl -X POST -d '{}' http://127.0.0.1:8788/api/check-update
 ### 3.3 在目标 NAS 上开发/覆盖升级
 
 1. Linux 构建 fpk：`bash packaging/build.sh`
-2. 传输到 NAS：`scp dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk <user>@<nas>:/tmp/`
-3. 安装：`sudo /usr/local/bin/appcenter-cli install-fpk /tmp/magpie-1.0.3-fnos-x86.fpk`
-4. 打开 fnOS 桌面「magpie」，或访问 `https://<nas>:5667/app/magpie/`
+2. 传输到 NAS：`scp dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk <user>@<nas>:/tmp/`
+3. 安装：`sudo /usr/local/bin/appcenter-cli install-fpk /tmp/magpie-1.0.4-fnos-x86.fpk`
+4. 打开 fnOS 桌面「magpie」，或访问 `https://<nas>:5667/app/magpie/panel/`
 5. 查看日志：`/vol1/@appdata/magpie/panel.log` 与 `/vol1/@appdata/magpie/service.log`
 6. 手动生命周期：
    ```bash
@@ -71,12 +71,12 @@ curl -X POST -d '{}' http://127.0.0.1:8788/api/check-update
 
 ```bash
 bash -n packaging/cmd/main packaging/build.sh
-python3 -m py_compile panel/app/server.py panel/tests/test_server.py
+python3 -m py_compile panel/app/server.py panel/app/web_proxy.py panel/tests/test_server.py
 node --check panel/app/www/app.js
 python3 -m unittest discover -s panel/tests -v
 ```
 
-当前测试（19 项）：
+当前测试（20 项）：
 
 - 纯函数：版本比较、依赖解析、主包资产识别、ELF 解析、`/proc/<pid>/stat` 解析、面板进程排除
 - `collect_status`：网关/PID/版本/包版本/内存/CPU/架构/Bun/Web 可达性/路径
@@ -86,6 +86,7 @@ python3 -m unittest discover -s panel/tests -v
 - `packaging/cmd/main` 生命周期：start → status → 再次 start 幂等 → socket API → stop → status=3
 - 端口占用时 `start` 失败并清理，不留下面板进程
 - 启动自动下载并校验最新 magpie（假仓库 302 + SHA256SUMS）
+- Web 代理：Unix socket 原始 TCP 转发（HTTP/WebSocket 基础）
 - 打包：壳包无 `magpie` 二进制、manifest/ui config、旧独立脚手架已移除、图标哈希、假 fnpack 双架构构建与 `app.tgz` 内容
 
 ## 5. 构建 fpk
@@ -112,16 +113,16 @@ dist/SHA256SUMS
 `SHA256SUMS` 使用 basename 条目，便于 Release 下载到同一目录后直接校验：
 
 ```text
-<sha256>  magpie-1.0.3-fnos-x86.fpk
-<sha256>  magpie-1.0.3-fnos-arm64.fpk
+<sha256>  magpie-1.0.4-fnos-x86.fpk
+<sha256>  magpie-1.0.4-fnos-arm64.fpk
 ```
 
 本地构建产物在子目录中，可用以下方式核对：
 
 ```bash
-tar -tzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk
-tar -xOzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk manifest
-tar -xOzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk manifest
+tar -xOzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk app.tgz | tar -tzf -
 ```
 
 发布后下载三个资产到同一目录再校验：
@@ -133,11 +134,11 @@ shasum -a 256 -c SHA256SUMS
 检查点：
 
 - 外层包含 `manifest`、`app.tgz`、`cmd/main`、`config/privilege`、`ICON.PNG`、`ICON_256.PNG`、`wizard/install`
-- `app.tgz` 内不包含 `magpie` 二进制（启动时自动下载），包含 `panel/server.py`、`panel/www/`、`ui/config`、`ui/images/icon_*.png`
+- `app.tgz` 内不包含 `magpie` 二进制（启动时自动下载），包含 `panel/server.py`、`panel/web_proxy.py`、`panel/www/`、`ui/config`、`ui/images/icon_*.png`
 - `app.tgz` 不包含 `panel/manifest`、`tests/`、`preview/`、`__pycache__`
-- x86 manifest：`appname=magpie`、`version=1.0.3`、`platform=x86`、`service_port=3430`、`micro_app=true`、`checkport=false`、`desktop_applaunchname=magpie.main`
+- x86 manifest：`appname=magpie`、`version=1.0.4`、`platform=x86`、`service_port=3430`、`micro_app=true`、`checkport=false`、`desktop_applaunchname=magpie.panel`
 - arm manifest：`platform=arm`
-- `ui/config` 仅一个入口 `magpie.main`，`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`、`port=""`
+- `ui/config` 有两个入口：`magpie.panel`（`app.sock`、`/app/magpie/panel/`）与隐藏的 `magpie.web`（`web.sock`、`/app/magpie/`）
 - 图标与 `packaging/ICON*.PNG` / `panel/app/www/assets/magpie-icon.png` 哈希一致
 
 ## 6. 开发修改指南
@@ -159,7 +160,7 @@ shasum -a 256 -c SHA256SUMS
 ### 6.3 修改 UI
 
 - 文件：`panel/app/www/index.html`、`app.css`、`app.js`、`assets/`
-- 资源必须用相对路径 `./`，因为页面挂在 `/app/magpie/` 下。
+- 资源必须用相对路径 `./`，因为页面挂在 `/app/magpie/panel/` 下。
 - 不使用外部 CDN/脚本；保持 CSP `script-src 'self'` 可运行。
 - 改设计后同步 `preview/index.html` 和 `preview/preview.png`。
 - 图标继续使用原 magpie 图标；品牌 logo 放 `assets/`。
@@ -179,7 +180,8 @@ shasum -a 256 -c SHA256SUMS
 - `start` 必须校验进程身份（cmdline 含 `panel/server.py` / magpie 二进制）+ `/api/health`，避免陈旧 PID 复用。
 - socket 位于 `${TRIM_APPDEST}/app.sock`；不要新增独立面板应用或额外公网端口。
 - `packaging/build.sh` 复制 `packaging/` 全部内容，并额外把 `panel/app/server.py` 与 `panel/app/www/` 放入 `app/panel/`；不要把 `panel/tests/`、`preview/`、`__pycache__` 打进包。
-- 保持 `appname=magpie`、`/var/apps/magpie`、`/vol1/@appdata/magpie`、`3430`、`3425`、`magpie.main` 不变。
+- 保持 `appname=magpie`、`/var/apps/magpie`、`/vol1/@appdata/magpie`、`3430`、`3425`；桌面默认入口 `magpie.panel`。
+- Web 入口 `/app/magpie` 由 `web.sock` → `web_proxy.py` → 3430；面板入口 `/app/magpie/panel` 由 `app.sock` 提供。
 
 ## 7. 发布流程
 
@@ -197,7 +199,7 @@ shasum -a 256 -c SHA256SUMS
 3. Linux 构建并解包校验：
    ```bash
    bash packaging/build.sh
-   tar -xOzf dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk manifest | grep -E '^(appname|version|platform)='
+   tar -xOzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk manifest | grep -E '^(appname|version|platform)='
    ```
 4. 提交并推送：
    ```bash
@@ -207,19 +209,19 @@ shasum -a 256 -c SHA256SUMS
    ```
 5. 打 tag 并创建 Release：
    ```bash
-   git tag -a v1.0.3 -m "magpie v1.0.3"
-   git push origin v1.0.3
-   gh release create v1.0.3 \
+   git tag -a v1.0.4 -m "magpie v1.0.4"
+   git push origin v1.0.4
+   gh release create v1.0.4 \
      --repo FateLightX/magpie-fnos \
-     --title "v1.0.3 · magpie" \
-     --notes-file docs/releases/panel-v1.0.3.md \
-     dist/fnos-x86/magpie-1.0.3-fnos-x86.fpk \
-     dist/fnos-arm64/magpie-1.0.3-fnos-arm64.fpk \
+     --title "v1.0.4 · magpie" \
+     --notes-file docs/releases/panel-v1.0.4.md \
+     dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk \
+     dist/fnos-arm64/magpie-1.0.4-fnos-arm64.fpk \
      dist/SHA256SUMS
    ```
 6. 验证 Release：
    ```bash
-   gh release view v1.0.3 --repo FateLightX/magpie-fnos \
+   gh release view v1.0.4 --repo FateLightX/magpie-fnos \
      --json tagName,isDraft,isPrerelease,assets
    ```
    确认非 draft、非 prerelease，资产包含两个 fpk 与 `SHA256SUMS`，且 digest 与本地 `shasum -a 256` 一致。
@@ -238,14 +240,14 @@ shasum -a 256 -c SHA256SUMS
 | 版本显示 `—` | 网关 `127.0.0.1:3425/` 是否可访问；manifest 是否可读；二进制是否可执行 |
 | 更新检查失败 | 查看 `lastChecked` tooltip/`update.error`；GitHub 403 为未登录限流，等待或稍后重试 |
 | fnOS 提示已安装但未更新 | 同版本重装会被跳过；递增 `packaging/VERSION` + `packaging/manifest`，或开发环境用 `hot-apply` |
-| 覆盖后仍出现旧 magpie-dashboard | 确认安装的是 `magpie-1.0.3-fnos-*.fpk`，`appname` 为 `magpie`；旧独立面板 Release 仅作历史 |
+| 覆盖后仍出现旧 magpie-dashboard | 确认安装的是 `magpie-1.0.4-fnos-*.fpk`，`appname` 为 `magpie`；旧独立面板 Release 仅作历史 |
 | 打开 Web 界面要求密钥 | 正常；面板不读取 `web.key`，首次需输入安装 magpie 时设置的密钥 |
 
 ## 9. 真机 fnOS 验收清单
 
-- [ ] `appcenter-cli install-fpk magpie-1.0.3-fnos-x86.fpk` 成功覆盖原 magpie（或 ARM64 对应包）
+- [ ] `appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk` 成功覆盖原 magpie（或 ARM64 对应包）
 - [ ] 桌面仍只有一个「magpie」，图标为原 magpie 图标
-- [ ] `/app/magpie/` 加载正常，无 401/404
+- [ ] `/app/magpie/panel/` 面板加载正常，`/app/magpie/` Web 代理加载正常，无 401/404
 - [ ] 状态显示原 magpie 运行状态、运行版本、包版本、PID、模型数
 - [ ] CPU/内存/运行时间/架构/依赖显示正常（无权限字段允许 `—`）
 - [ ] 打开 Web 界面、复制网关地址可用

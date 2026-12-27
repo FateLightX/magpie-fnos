@@ -1,5 +1,7 @@
 # magpie v1.0.3
 
+> v1.0.4 起 Web 入口改为 `/app/magpie/`，面板改为 `/app/magpie/panel/`；本页保留 v1.0.3 历史说明。
+
 将 fnOS 应用包改为**壳包**：不再内置 90MB magpie 二进制，启动时自动查询并下载上游最新 magpie。
 
 ## 主要变化

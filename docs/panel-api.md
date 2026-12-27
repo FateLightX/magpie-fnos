@@ -1,6 +1,6 @@
 # Panel API
 
-基础路径：`/app/magpie`（fnOS 网关前缀）。服务端同时接受无前缀路径，便于本地 `PANEL_PORT` 调试。
+基础路径：`/app/magpie/panel`（面板的 fnOS 网关前缀）。Web UI 的 `/app/magpie/` 由 `web.sock` 代理到 3430，不属于面板 API。服务端同时接受无前缀路径，便于本地 `PANEL_PORT` 调试。
 
 面板与 magpie 运行在同一个 `appname=magpie` 应用包内，面板内部名称为 `magpie-panel`。
 
@@ -21,8 +21,8 @@
 {
   "ok": true,
   "name": "magpie-panel",
-  "version": "1.0.3",
-  "gateway_prefix": "/app/magpie"
+  "version": "1.0.4",
+  "gateway_prefix": "/app/magpie/panel"
 }
 ```
 
@@ -36,15 +36,15 @@
   "status": {
     "panel": {
       "name": "magpie-panel",
-      "version": "1.0.3",
-      "gateway_prefix": "/app/magpie"
+      "version": "1.0.4",
+      "gateway_prefix": "/app/magpie/panel"
     },
     "magpie": {
       "running": true,
       "health": "healthy",
       "pid": 12842,
       "version": "0.1.4405",
-      "package_version": "1.0.3",
+      "package_version": "1.0.4",
       "serves": "web",
       "models": 3,
       "started_at": "2026-12-24T06:12:00Z",
@@ -111,19 +111,19 @@
         "published_at": "2026-12-27T20:25:25Z"
       },
       "fnos": {
-        "current": "1.0.3",
-        "latest": "1.0.3",
+        "current": "1.0.4",
+        "latest": "1.0.4",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.4",
         "published_at": "2026-12-27T21:50:00Z",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.4/magpie-1.0.4-fnos-x86.fpk"
       },
       "panel": {
-        "current": "1.0.3",
-        "latest": "1.0.3",
+        "current": "1.0.4",
+        "latest": "1.0.4",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.4",
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.4/magpie-1.0.4-fnos-x86.fpk"
       }
     }
   }
@@ -136,7 +136,7 @@
 |------|------|------|
 | `panel.name` | string | 固定 `magpie-panel`（应用 `appname` 仍是 `magpie`） |
 | `panel.version` | string | 面板版本，跟随 fpk 版本 |
-| `panel.gateway_prefix` | string | `/app/magpie` |
+| `panel.gateway_prefix` | string | `/app/magpie/panel` |
 | `magpie.health` | string | `healthy` / `degraded` / `stopped` |
 | `magpie.version` | string \| null | 实际运行内核版本（网关 / `gateway.json` / 二进制） |
 | `magpie.package_version` | string \| null | `/var/apps/magpie/manifest` 的 `version` |
@@ -179,19 +179,19 @@
       "published_at": "2026-12-27T20:25:25Z"
     },
     "fnos": {
-      "current": "1.0.3",
-      "latest": "1.0.3",
+      "current": "1.0.4",
+      "latest": "1.0.4",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.4",
       "published_at": "2026-12-27T21:50:00Z",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.4/magpie-1.0.4-fnos-x86.fpk"
     },
     "panel": {
-      "current": "1.0.3",
-      "latest": "1.0.3",
+      "current": "1.0.4",
+      "latest": "1.0.4",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.3",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.3/magpie-1.0.3-fnos-x86.fpk"
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.4",
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.4/magpie-1.0.4-fnos-x86.fpk"
     }
   }
 }
@@ -221,10 +221,15 @@
 
 ## 3. 静态资源
 
-- `GET /app/magpie/` → `panel/www/index.html`
-- `GET /app/magpie/<asset>` → `WWW_DIR` 下的静态文件
-- `GET /app/magpie` → `308` 重定向到 `/app/magpie/`（保留 query）
+- `GET /app/magpie/panel/` → `panel/www/index.html`
+- `GET /app/magpie/panel/<asset>` → `WWW_DIR` 下的静态文件
+- `GET /app/magpie/panel` → `308` 重定向到 `/app/magpie/panel/`（保留 query）
 - 含 `..`、`\`、NUL 的路径返回 `400`；静态越界返回 `403`；不存在返回 `404`
+
+面板 API 不处理 Web UI 根路径：
+
+- `GET /app/magpie/` → fnOS 网关 → `web.sock` → `web_proxy.py` → `127.0.0.1:3430`
+- `GET /app/magpie/panel/...` → 面板 `app.sock`
 
 ## 4. 错误码
 
@@ -247,10 +252,10 @@ SOCK=/var/apps/magpie/target/app.sock
 curl --unix-socket "$SOCK" http://localhost/api/health
 curl --unix-socket "$SOCK" \
   -H 'X-Trim-Userid: 1000' \
-  http://localhost/app/magpie/api/status
+  http://localhost/app/magpie/panel/api/status
 curl --unix-socket "$SOCK" \
   -X POST -H 'X-Trim-Userid: 1000' -H 'Content-Type: application/json' \
-  -d '{}' http://localhost/app/magpie/api/check-update
+  -d '{}' http://localhost/app/magpie/panel/api/check-update
 ```
 
 ### 本地 TCP 调试
@@ -258,7 +263,7 @@ curl --unix-socket "$SOCK" \
 ```bash
 PANEL_PORT=8788 PANEL_ALLOW_NO_AUTH=1 \
 WWW_DIR="$PWD/panel/app/www" PANEL_DATA_DIR=/tmp/magpie-panel \
-GATEWAY_PREFIX=/app/magpie \
+GATEWAY_PREFIX=/app/magpie/panel \
 python3 panel/app/server.py
 
 curl http://127.0.0.1:8788/api/health
@@ -268,7 +273,7 @@ curl -X POST -d '{}' http://127.0.0.1:8788/api/check-update
 
 ### 通过 fnOS 网关
 
-浏览器登录 fnOS 后访问 `/app/magpie/`；`fetch('./api/...')` 由网关自动附带 `X-Trim-Userid`。不要用未登录的 curl 直接访问网关 API。
+浏览器登录 fnOS 后访问 `/app/magpie/panel/`；`fetch('./api/...')` 由网关自动附带 `X-Trim-Userid`。不要用未登录的 curl 直接访问网关 API。Web UI 使用 `/app/magpie/`，由 `web.sock` 代理到 3430。
 
 ## 6. 兼容性与变更规则
 

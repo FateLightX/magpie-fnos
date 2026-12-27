@@ -11,7 +11,7 @@ CACHE=${MAGPIE_CACHE:-${HOME}/.cache/magpie-fpk}
 DIST="${ROOT}/dist"
 FNPACK_VERSION=1.2.3
 PKG_VERSION=${PKG_VERSION:-$(tr -d '[:space:]' < "${SRC}/VERSION")}
-PKG_VERSION=${PKG_VERSION:-1.0.3}
+PKG_VERSION=${PKG_VERSION:-1.0.4}
 
 mkdir -p "${CACHE}" "${DIST}"
 
@@ -53,10 +53,11 @@ build_arch() {
     cp -R "${SRC}/." "${work}/"
     mkdir -p "${work}/app/panel"
     cp "${ROOT}/panel/app/server.py" "${work}/app/panel/server.py"
+    cp "${ROOT}/panel/app/web_proxy.py" "${work}/app/panel/web_proxy.py"
     cp -R "${ROOT}/panel/app/www" "${work}/app/panel/www"
     find "${work}/app/panel" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
     find "${work}/app/panel" -name '*.pyc' -delete 2>/dev/null || true
-    chmod +x "${work}/app/panel/server.py" "${work}"/cmd/*
+    chmod +x "${work}/app/panel/server.py" "${work}/app/panel/web_proxy.py" "${work}"/cmd/*
     sed -E \
         -e "s/^version[[:space:]]*=.*/version=${PKG_VERSION}/" \
         -e "s/^platform[[:space:]]*=.*/platform=${platform}/" \

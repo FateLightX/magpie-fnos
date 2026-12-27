@@ -5,9 +5,10 @@
 ## 1. 设计目标与边界
 
 - 只发布一个 fnOS 壳包：`appname=magpie`，覆盖升级之前安装的 `YUNXI-fi/magpie-fnos` magpie。
-- 保持应用目录 `/var/apps/magpie`、数据目录 `/vol1/@appdata/magpie`、端口 `3430` / `3425`、桌面入口 `magpie.main` 不变。
+- 保持应用目录 `/var/apps/magpie`、数据目录 `/vol1/@appdata/magpie`、端口 `3430` / `3425`；桌面默认入口为 `magpie.panel`。
 - 控制面板以工作目录 `app/panel/`（安装后 `target/panel/`）形式内嵌进壳包，不再生成独立 `magpie-dashboard` 应用包。
 - 壳包不内置 magpie 二进制；`cmd/main start` 在启动前自动查询 `yetone/magpie-releases/releases/latest`，下载并校验最新二进制。
+- `/app/magpie/panel/` 走面板 `app.sock`；`/app/magpie/` 走 `web.sock` → `web_proxy.py` → `127.0.0.1:3430`。
 - 面板是**只读监控与检查工具**：不修改 magpie 文件、不读取密钥、不触发自更新、不自动安装 fpk。
 - 面板通过 fnOS 统一网关（Unix socket）提供入口，不额外暴露 TCP 端口。
 
@@ -16,11 +17,13 @@
 ```text
 fnOS 应用中心 / 桌面
   │  安装 / 启停：/var/apps/magpie/cmd/main
-  │  桌面图标：magpie.main → /app/magpie/
+  │  桌面图标：magpie.panel → /app/magpie/panel/
   ▼
 fnOS 统一网关
   │  校验登录态，注入 X-Trim-Userid / X-Trim-Username / X-Trim-Isadmin
-  │  Unix socket → /var/apps/magpie/target/app.sock
+  ├─ /app/magpie/panel → /var/apps/magpie/target/app.sock
+  └─ /app/magpie       → /var/apps/magpie/target/web.sock
+                              → web_proxy.py → 127.0.0.1:3430
   ▼
 target/panel/server.py（Python 3 stdlib）
   ├─ 静态资源：target/panel/www/index.html + app.css + app.js + assets/
@@ -49,15 +52,16 @@ target/panel/server.py（Python 3 stdlib）
 |------|------|
 | `packaging/manifest` | fnOS 应用元数据（`appname=magpie`、版本、平台、依赖） |
 | `packaging/VERSION` | 当前 fpk 版本单一来源 |
-| `packaging/app/ui/config` | 桌面入口 `magpie.main`（微应用 `/app/magpie/`） |
+| `packaging/app/ui/config` | 桌面入口 `magpie.panel`（`/app/magpie/panel/`）与隐藏 Web 入口 `magpie.web`（`/app/magpie/`） |
 | `packaging/app/ui/images/` | 原 magpie 图标（64/256） |
-| `packaging/cmd/main` | 同时管理 magpie 与面板的生命周期脚本 |
+| `packaging/cmd/main` | 同时管理 magpie、Web 代理与面板的生命周期脚本 |
 | `packaging/cmd/*_init` / `*_callback` | fnOS 生命周期空钩子 |
 | `packaging/config/privilege` | `run-as: package` |
 | `packaging/config/resource` | `{}` |
 | `packaging/wizard/install` | 安装时收集网页访问密钥 |
 | `packaging/build.sh` | Linux/CI 双架构构建脚本 |
 | `panel/app/server.py` | 面板后端入口，构建时复制到工作目录 `app/panel/server.py`（安装后 `target/panel/server.py`） |
+| `panel/app/web_proxy.py` | Unix socket → `127.0.0.1:3430` 原始 TCP 代理，构建后位于 `target/panel/web_proxy.py` |
 | `panel/app/www/` | 面板前端静态资源，构建时复制到工作目录 `app/panel/www/`（安装后 `target/panel/www/`） |
 | `panel/tests/` | 自动化测试，不进入 fpk |
 | `preview/` | 静态设计预览，不进入 fpk |
@@ -82,8 +86,10 @@ target/panel/server.py（Python 3 stdlib）
 └── target -> @appcenter/...（fnOS 软链）
     ├── magpie                   # 上游 Linux 二进制
     ├── app.sock                 # 统一网关 socket（运行期生成）
+    ├── web.sock                 # Web 反向代理 socket（运行期生成）
     ├── panel/
     │   ├── server.py
+    │   ├── web_proxy.py
     │   └── www/
     │       ├── index.html
     │       ├── app.css
@@ -101,6 +107,9 @@ target/panel/server.py（Python 3 stdlib）
 ├── home/                        # magpie 的 HOME/XDG 数据
 ├── panel.log                    # 面板日志
 ├── panel.pid                    # 面板 PID
+├── web-proxy.log                # Web 代理日志
+├── web-proxy.pid                # Web 代理 PID
+├── magpie.version               # 已下载上游版本
 └── update-cache.json            # 更新检查缓存（0600）
 ```
 
@@ -110,12 +119,12 @@ target/panel/server.py（Python 3 stdlib）
 
 | 命令 | 行为 | 退出码 |
 |------|------|--------|
-| `start` | 已运行则直接成功；否则清理陈旧 PID/socket，查询上游最新 Release，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS` 校验后替换 `${TRIM_APPDEST}/magpie`；网络/校验失败保留旧二进制继续启动；再启动 magpie 并等待进程存活与 3430 端口可达，最后启动面板并等待 `/api/health` 200 | 0 成功 / 1 失败 |
-| `stop` | 先停面板（TERM→10s→KILL），再停 magpie（TERM→15s→KILL），清理 PID/socket | 0 |
+| `start` | 已运行则直接成功；否则清理陈旧 PID/socket，查询上游最新 Release，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS` 校验后替换 `${TRIM_APPDEST}/magpie`；网络/校验失败保留旧二进制继续启动；再启动 magpie、Web 代理、面板，等待 3430 与 `/api/health` 就绪 | 0 成功 / 1 失败 |
+| `stop` | 先停面板（TERM→10s→KILL），再停 Web 代理，最后停 magpie（TERM→15s→KILL），清理 PID/socket | 0 |
 | `restart` | `stop` 后 `start` | 跟随 `start` |
-| `status` | magpie 进程存活 + 3430 端口可达 + 面板进程存活 + `/api/health` 200 | 0 运行 / 3 未运行 |
+| `status` | magpie 进程存活 + 3430 端口可达 + Web 代理 socket 存在 + 面板进程存活 + `/api/health` 200 | 0 运行 / 3 未运行 |
 
-关键函数：`magpie_release_tag`、`magpie_arch`、`download_file`、`sha256_file`、`update_magpie`、`find_python`、`read_pid_file`、`pid_cmdline_has`、`magpie_running`、`panel_running`、`health_check`、`port_check`、`status_app`、`start_magpie`、`start_panel`、`stop_app`。
+关键函数：`magpie_release_tag`、`magpie_arch`、`download_file`、`sha256_file`、`update_magpie`、`pid_matches_path`、`web_proxy_running`、`start_web_proxy`、`stop_web_proxy`、`health_check`、`port_check`、`status_app`、`start_magpie`、`start_panel`、`stop_app`。
 
 `start` 失败时会停止已经启动的另一半进程，避免只留下 magpie 或面板。
 
@@ -127,11 +136,11 @@ target/panel/server.py（Python 3 stdlib）
 | `TRIM_APPDEST` | app 内容目录 | `/var/apps/magpie/target` |
 | `TRIM_PKGVAR` | 数据目录 | `/var/apps/magpie/var` |
 | `TRIM_APPDEST_SOCK` | 网关 socket | `${TRIM_APPDEST}/app.sock` |
-| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.3` |
+| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.4` |
 | `MAGPIE_REPO` | 上游 Release 仓库 | `https://github.com/yetone/magpie-releases` |
 | `MAGPIE_UPDATE_OFF` | 设为 `1` 跳过启动自动更新 | 未设置 |
 
-`cmd/main` 会传递 `GATEWAY_PREFIX=/app/magpie`、`WWW_DIR`、`SOCKET_PATH`、`PANEL_DATA_DIR`、`PANEL_VERSION`、`TRIM_APPDEST`、`TRIM_PKGVAR`、`TRIM_APPNAME` 给 Python 进程；magpie 进程保留原有 `HOME`、XDG、`MAGPIE_WEB_KEY` 和 Bun 解析逻辑。
+`cmd/main` 会传递 `GATEWAY_PREFIX=/app/magpie/panel`、`WWW_DIR`、`SOCKET_PATH`、`PANEL_DATA_DIR`、`PANEL_VERSION`、`TRIM_APPDEST`、`TRIM_PKGVAR`、`TRIM_APPNAME` 给面板进程；Web 代理使用 `WEB_PROXY_SOCKET`、`WEB_PROXY_HOST`、`WEB_PROXY_PORT`。magpie 进程保留原有 `HOME`、XDG、`MAGPIE_WEB_KEY` 和 Bun 解析逻辑。
 
 ## 5. HTTP 路由与网关适配
 
@@ -139,8 +148,9 @@ target/panel/server.py（Python 3 stdlib）
 
 `PanelHandler._normalize_path()` 处理：
 
-- `/app/magpie` → `308` 重定向到 `/app/magpie/`（保留 query）。
-- `/app/magpie/...` → 剥掉前缀后路由。
+- `/app/magpie/panel` → `308` 重定向到 `/app/magpie/panel/`（保留 query）。
+- `/app/magpie/panel/...` → 剥掉前缀后路由到面板。
+- `/app/magpie/...` → 由 `web.sock` 原始代理到 `127.0.0.1:3430`。
 - `/...` → 直接路由（便于本地测试）。
 - 含 `..`、`\`、NUL 的路径直接 `400`。
 

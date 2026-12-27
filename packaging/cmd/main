@@ -9,6 +9,8 @@ BIN="${APP_DIR}/magpie"
 PANEL_DIR="${APP_DIR}/panel"
 PANEL_SERVER="${PANEL_DIR}/server.py"
 PANEL_WWW="${PANEL_DIR}/www"
+WEB_PROXY="${PANEL_DIR}/web_proxy.py"
+WEB_PROXY_SOCKET="${APP_DIR}/web.sock"
 DATA_DIR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
 LOG_FILE="${DATA_DIR}/service.log"
 PID_FILE="${DATA_DIR}/app.pid"
@@ -16,9 +18,12 @@ KEY_FILE="${DATA_DIR}/web.key"
 DATA_HOME="${DATA_DIR}/home"
 PANEL_LOG="${DATA_DIR}/panel.log"
 PANEL_PID="${DATA_DIR}/panel.pid"
+WEB_PROXY_PID="${DATA_DIR}/web-proxy.pid"
+WEB_PROXY_LOG="${DATA_DIR}/web-proxy.log"
 SOCKET_PATH="${TRIM_APPDEST_SOCK:-${APP_DIR}/app.sock}"
 PORT="${TRIM_SERVICE_PORT:-3430}"
-GATEWAY_PREFIX="/app/${APP_NAME}"
+GATEWAY_PREFIX="/app/${APP_NAME}/panel"
+WEB_GATEWAY_PREFIX="/app/${APP_NAME}"
 MAGPIE_REPO="${MAGPIE_REPO:-https://github.com/yetone/magpie-releases}"
 
 read_manifest_version() {
@@ -125,7 +130,7 @@ update_magpie() {
 }
 
 PANEL_VERSION="${TRIM_APPVER:-$(read_manifest_version)}"
-[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.3"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.4"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
 
@@ -184,16 +189,36 @@ pid_cmdline_has() {
     ps -p "${pid}" -o args= 2>/dev/null | grep -Fq -- "${pattern}"
 }
 
+resolve_path() {
+    local path=$1
+    if command -v readlink >/dev/null 2>&1; then
+        readlink -f "${path}" 2>/dev/null || true
+    fi
+}
+
+pid_matches_path() {
+    local pid="$1" path="$2" real
+    pid_cmdline_has "${pid}" "${path}" && return 0
+    real="$(resolve_path "${path}")"
+    [ -n "${real}" ] && [ "${real}" != "${path}" ] && pid_cmdline_has "${pid}" "${real}"
+}
+
 magpie_running() {
     local pid
     pid="$(read_pid_file "${PID_FILE}")" || return 1
-    pid_cmdline_has "${pid}" "${BIN}"
+    pid_matches_path "${pid}" "${BIN}"
 }
 
 panel_running() {
     local pid
     pid="$(read_pid_file "${PANEL_PID}")" || return 1
-    pid_cmdline_has "${pid}" "${PANEL_SERVER}"
+    pid_matches_path "${pid}" "${PANEL_SERVER}"
+}
+
+web_proxy_running() {
+    local pid
+    pid="$(read_pid_file "${WEB_PROXY_PID}")" || return 1
+    pid_matches_path "${pid}" "${WEB_PROXY}"
 }
 
 health_check() {
@@ -303,6 +328,37 @@ start_magpie() {
     return 1
 }
 
+start_web_proxy() {
+    if web_proxy_running && [ -S "${WEB_PROXY_SOCKET}" ]; then
+        return 0
+    fi
+    if web_proxy_running; then
+        stop_web_proxy
+    fi
+    if [ ! -f "${WEB_PROXY}" ]; then
+        echo "Web 代理文件缺失：${WEB_PROXY}" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        return 1
+    fi
+    rm -f "${WEB_PROXY_SOCKET}" 2>/dev/null || true
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - starting web proxy on ${WEB_PROXY_SOCKET} -> 127.0.0.1:${PORT}" >> "${WEB_PROXY_LOG}"
+    (
+        export WEB_PROXY_SOCKET="${WEB_PROXY_SOCKET}"
+        export WEB_PROXY_HOST="127.0.0.1"
+        export WEB_PROXY_PORT="${PORT}"
+        exec "${PYTHON_BIN}" "${WEB_PROXY}"
+    ) >> "${WEB_PROXY_LOG}" 2>&1 &
+    echo $! > "${WEB_PROXY_PID}"
+    local count=0
+    while [ "${count}" -lt 10 ]; do
+        if web_proxy_running && [ -S "${WEB_PROXY_SOCKET}" ]; then
+            return 0
+        fi
+        sleep 1
+        count=$((count + 1))
+    done
+    return 1
+}
+
 start_panel() {
     if panel_running; then
         if health_check; then
@@ -356,21 +412,40 @@ start_panel() {
 stop_panel() {
     local pid count
     pid="$(read_pid_file "${PANEL_PID}" 2>/dev/null || true)"
-    if [ -n "${pid}" ] && pid_cmdline_has "${pid}" "${PANEL_SERVER}"; then
+    if [ -n "${pid}" ] && pid_matches_path "${pid}" "${PANEL_SERVER}"; then
         panel_log "stopping panel (pid ${pid})"
         kill -TERM "${pid}" 2>/dev/null || true
         count=0
-        while pid_cmdline_has "${pid}" "${PANEL_SERVER}" && [ "${count}" -lt 10 ]; do
+        while pid_matches_path "${pid}" "${PANEL_SERVER}" && [ "${count}" -lt 10 ]; do
             sleep 1
             count=$((count + 1))
         done
-        pid_cmdline_has "${pid}" "${PANEL_SERVER}" && kill -KILL "${pid}" 2>/dev/null || true
+        pid_matches_path "${pid}" "${PANEL_SERVER}" && kill -KILL "${pid}" 2>/dev/null || true
     fi
     rm -f "${PANEL_PID}" "${SOCKET_PATH}" 2>/dev/null || true
 }
 
+stop_web_proxy() {
+    local pid count
+    pid="$(read_pid_file "${WEB_PROXY_PID}" 2>/dev/null || true)"
+    if [ -n "${pid}" ] && pid_matches_path "${pid}" "${WEB_PROXY}"; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') - stopping web proxy (pid ${pid})" >> "${WEB_PROXY_LOG}"
+        kill -TERM "${pid}" 2>/dev/null || true
+        count=0
+        while pid_matches_path "${pid}" "${WEB_PROXY}" && [ "${count}" -lt 10 ]; do
+            sleep 1
+            count=$((count + 1))
+        done
+        pid_matches_path "${pid}" "${WEB_PROXY}" && kill -KILL "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${WEB_PROXY_PID}" "${WEB_PROXY_SOCKET}" 2>/dev/null || true
+}
+
 status_app() {
     if ! magpie_running || ! port_check; then
+        return 1
+    fi
+    if ! web_proxy_running || [ ! -S "${WEB_PROXY_SOCKET}" ]; then
         return 1
     fi
     if ! panel_running; then
@@ -388,21 +463,22 @@ fail_start() {
     panel_log "$1"
     tail -n 20 "${LOG_FILE}" >> "${TRIM_TEMP_LOGFILE:-/dev/stderr}" 2>/dev/null || true
     tail -n 20 "${PANEL_LOG}" >> "${TRIM_TEMP_LOGFILE:-/dev/stderr}" 2>/dev/null || true
+    tail -n 20 "${WEB_PROXY_LOG}" >> "${TRIM_TEMP_LOGFILE:-/dev/stderr}" 2>/dev/null || true
     return 1
 }
 
 stop_magpie() {
     local pid
     pid="$(read_pid_file "${PID_FILE}" 2>/dev/null || true)"
-    if [ -n "${pid}" ] && pid_cmdline_has "${pid}" "${BIN}"; then
+    if [ -n "${pid}" ] && pid_matches_path "${pid}" "${BIN}"; then
         log_msg "stopping magpie (pid ${pid})"
         kill -TERM "${pid}" 2>/dev/null || true
         local count=0
-        while pid_cmdline_has "${pid}" "${BIN}" && [ "${count}" -lt 15 ]; do
+        while pid_matches_path "${pid}" "${BIN}" && [ "${count}" -lt 15 ]; do
             sleep 1
             count=$((count + 1))
         done
-        pid_cmdline_has "${pid}" "${BIN}" && kill -KILL "${pid}" 2>/dev/null || true
+        pid_matches_path "${pid}" "${BIN}" && kill -KILL "${pid}" 2>/dev/null || true
     fi
     rm -f "${PID_FILE}" 2>/dev/null || true
     return 0
@@ -410,6 +486,7 @@ stop_magpie() {
 
 stop_app() {
     stop_panel
+    stop_web_proxy
     stop_magpie
 }
 
@@ -417,10 +494,10 @@ start_app() {
     if status_app; then
         return 0
     fi
-    if magpie_running || panel_running; then
+    if magpie_running || panel_running || web_proxy_running; then
         stop_app
     fi
-    rm -f "${PID_FILE}" "${PANEL_PID}" "${SOCKET_PATH}" 2>/dev/null || true
+    rm -f "${PID_FILE}" "${PANEL_PID}" "${SOCKET_PATH}" "${WEB_PROXY_PID}" "${WEB_PROXY_SOCKET}" 2>/dev/null || true
     if ! update_magpie; then
         if [ ! -x "${BIN}" ]; then
             fail_start "magpie 自动更新失败且无可用二进制，请检查网络或日志 ${LOG_FILE}"
@@ -430,6 +507,11 @@ start_app() {
     fi
     if ! start_magpie; then
         fail_start "magpie 启动失败，请查看日志 ${LOG_FILE}"
+        stop_app
+        return 1
+    fi
+    if ! start_web_proxy; then
+        fail_start "Web 代理启动失败，请查看日志 ${WEB_PROXY_LOG}"
         stop_app
         return 1
     fi
