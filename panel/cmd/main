@@ -1,0 +1,217 @@
+#!/bin/bash
+set -uo pipefail
+
+CMD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_NAME="${TRIM_APPNAME:-magpie-dashboard}"
+APP_DIR="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+DATA_DIR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+SOCKET_PATH="${TRIM_APPDEST_SOCK:-${APP_DIR}/app.sock}"
+SERVER_PY="${APP_DIR}/server.py"
+WWW_DIR="${APP_DIR}/www"
+LOG_FILE="${DATA_DIR}/panel.log"
+PID_FILE="${DATA_DIR}/panel.pid"
+GATEWAY_PREFIX="/app/${APP_NAME}"
+
+read_panel_version() {
+    local manifest="${CMD_DIR}/../manifest"
+    if [ -r "${manifest}" ]; then
+        sed -n 's/^version[[:space:]]*=[[:space:]]*//p' "${manifest}" | head -n 1 | tr -d '[:space:]'
+    fi
+}
+
+PANEL_VERSION="${TRIM_APPVER:-$(read_panel_version)}"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.0"
+
+mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
+
+log_msg() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "${LOG_FILE}"
+}
+
+find_python() {
+    local cand name
+    for cand in \
+        /var/apps/python312/target/bin/python3 \
+        /var/apps/python3/target/bin/python3 \
+        /usr/bin/python3 \
+        /usr/local/bin/python3 \
+        /bin/python3; do
+        if [ -x "${cand}" ]; then
+            printf '%s\n' "${cand}"
+            return 0
+        fi
+    done
+    for name in python3 python3.13 python3.12 python3.11 python3.10 python3.9; do
+        cand="$(command -v "${name}" 2>/dev/null || true)"
+        if [ -n "${cand}" ] && [ -x "${cand}" ]; then
+            printf '%s\n' "${cand}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+PYTHON_BIN="$(find_python 2>/dev/null || true)"
+[ -n "${PYTHON_BIN}" ] || PYTHON_BIN="python3"
+
+read_pid() {
+    [ -f "${PID_FILE}" ] || return 1
+    local pid
+    pid="$(head -n 1 "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
+    case "${pid}" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    printf '%s\n' "${pid}"
+}
+
+is_app_process() {
+    local pid="$1"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null || return 1
+    if [ -r "/proc/${pid}/cmdline" ]; then
+        tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | grep -Fq -- "${SERVER_PY}"
+        return $?
+    fi
+    ps -p "${pid}" -o args= 2>/dev/null | grep -Fq -- "${SERVER_PY}"
+}
+
+health_check() {
+    [ -n "${PYTHON_BIN}" ] || return 1
+    "${PYTHON_BIN}" - "${SOCKET_PATH}" <<'PY' 2>/dev/null
+import socket
+import sys
+
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+sock.settimeout(2)
+try:
+    sock.connect(sys.argv[1])
+    sock.sendall(b"GET /api/health HTTP/1.0\r\nHost: localhost\r\n\r\n")
+    data = sock.recv(512)
+    first = data.split(b"\r\n", 1)[0]
+    sys.exit(0 if b" 200 " in first else 1)
+except Exception:
+    sys.exit(1)
+finally:
+    sock.close()
+PY
+}
+
+status_app() {
+    local pid
+    pid="$(read_pid)" || {
+        rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+        return 1
+    }
+    if is_app_process "${pid}" && health_check; then
+        return 0
+    fi
+    if ! is_app_process "${pid}"; then
+        rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+    fi
+    return 1
+}
+
+fail_start() {
+    echo "$1" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+    log_msg "$1"
+    tail -n 20 "${LOG_FILE}" >> "${TRIM_TEMP_LOGFILE:-/dev/stderr}" 2>/dev/null || true
+    return 1
+}
+
+start_app() {
+    if status_app; then
+        return 0
+    fi
+    local stale_pid
+    stale_pid="$(read_pid 2>/dev/null || true)"
+    if [ -n "${stale_pid}" ] && is_app_process "${stale_pid}"; then
+        log_msg "panel process ${stale_pid} unhealthy, restarting"
+        stop_app
+    else
+        rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+    fi
+    if [ -z "${PYTHON_BIN}" ] || { [ ! -x "${PYTHON_BIN}" ] && ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; }; then
+        fail_start "Python 3 运行时缺失"
+        return 1
+    fi
+    if [ ! -f "${SERVER_PY}" ]; then
+        fail_start "面板服务文件缺失：${SERVER_PY}"
+        return 1
+    fi
+    if [ ! -f "${WWW_DIR}/index.html" ]; then
+        fail_start "面板静态页面缺失：${WWW_DIR}/index.html"
+        return 1
+    fi
+    rm -f "${SOCKET_PATH}" 2>/dev/null || true
+    log_msg "starting ${APP_NAME} ${PANEL_VERSION} on ${SOCKET_PATH}"
+    (
+        cd "${APP_DIR}" || exit 1
+        export GATEWAY_PREFIX="${GATEWAY_PREFIX}"
+        export WWW_DIR="${WWW_DIR}"
+        export SOCKET_PATH="${SOCKET_PATH}"
+        export PANEL_DATA_DIR="${DATA_DIR}"
+        export PANEL_VERSION="${PANEL_VERSION}"
+        export TRIM_APPDEST="${APP_DIR}"
+        export TRIM_PKGVAR="${DATA_DIR}"
+        export TRIM_APPNAME="${APP_NAME}"
+        exec "${PYTHON_BIN}" "${SERVER_PY}"
+    ) >> "${LOG_FILE}" 2>&1 &
+    echo "$!" > "${PID_FILE}"
+
+    local count=0
+    while [ "${count}" -lt 12 ]; do
+        if health_check; then
+            log_msg "started (pid $(cat "${PID_FILE}" 2>/dev/null))"
+            return 0
+        fi
+        sleep 1
+        count=$((count + 1))
+    done
+    kill -TERM "$(cat "${PID_FILE}" 2>/dev/null)" 2>/dev/null || true
+    rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+    fail_start "面板启动失败，请查看日志 ${LOG_FILE}"
+    return 1
+}
+
+stop_app() {
+    local pid
+    pid="$(read_pid 2>/dev/null || true)"
+    if [ -n "${pid}" ] && is_app_process "${pid}"; then
+        log_msg "stopping (pid ${pid})"
+        kill -TERM "${pid}" 2>/dev/null || true
+        local count=0
+        while is_app_process "${pid}" && [ "${count}" -lt 10 ]; do
+            sleep 1
+            count=$((count + 1))
+        done
+        is_app_process "${pid}" && kill -KILL "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+    return 0
+}
+
+case "${1:-}" in
+    start)
+        start_app
+        exit $?
+        ;;
+    stop)
+        stop_app
+        exit $?
+        ;;
+    restart)
+        stop_app
+        start_app
+        exit $?
+        ;;
+    status)
+        if status_app; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        echo "Unknown command: ${1:-}" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        exit 1
+        ;;
+esac

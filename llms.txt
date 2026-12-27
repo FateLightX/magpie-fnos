@@ -1,0 +1,24 @@
+# magpie-fnos
+
+> magpie 的 fnOS fpk 打包仓库，包含原 `magpie` 应用与独立伴生面板 `magpie-dashboard`。开发前请遵守 `AGENTS.md` 中的目录与只读约束。
+
+## Core
+
+- [AGENTS.md](AGENTS.md): AI/工程师必须遵守的硬约束、文件地图、命令与发布规则
+- [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md): 一页式项目上下文与数据流速览
+- [docs/panel-architecture.md](docs/panel-architecture.md): 面板架构、生命周期、采集与安全设计
+- [docs/panel-api.md](docs/panel-api.md): `/api/health`、`/api/status`、`/api/check-update` 完整契约
+- [docs/panel-development.md](docs/panel-development.md): 本地开发、测试、fpk 构建与 Release 流程
+- [docs/releases/panel-v1.0.0.md](docs/releases/panel-v1.0.0.md): v1.0.0 发布说明
+- [panel/README.md](panel/README.md): 面板安装与使用说明
+- [README.md](README.md): 仓库总览与原 magpie 打包说明
+
+## Key Source
+
+- [panel/app/server.py](panel/app/server.py): 后端实现
+- [panel/app/www/app.js](panel/app/www/app.js): 前端数据绑定
+- [panel/app/www/index.html](panel/app/www/index.html): 面板页面结构
+- [panel/app/www/app.css](panel/app/www/app.css): 面板样式
+- [panel/cmd/main](panel/cmd/main): 生命周期脚本
+- [panel/build.sh](panel/build.sh): fnpack 构建脚本
+- [panel/tests/test_server.py](panel/tests/test_server.py): 自动化测试

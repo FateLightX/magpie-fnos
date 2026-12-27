@@ -1,0 +1,16 @@
+{
+  ".url": {
+    "magpie-dashboard.main": {
+      "title": "magpie 面板",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "microApp": true,
+      "port": "",
+      "protocol": "http",
+      "gatewaySocket": "app.sock",
+      "gatewayPrefix": "/app/magpie-dashboard",
+      "url": "/app/magpie-dashboard/",
+      "allUsers": true
+    }
+  }
+}

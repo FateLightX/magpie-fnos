@@ -71,3 +71,19 @@ packaging/
 └── wizard/install        # 安装时收集网页访问密钥
 dist/                     # 构建产物（已忽略）
 ```
+
+## 伴生面板（magpie 面板）
+
+仓库新增独立伴生 fpk `panel/`（`appname=magpie-dashboard`），不修改原 `magpie` 应用目录、数据目录和 `3430/3425` 端口，提供运行版本、CPU/内存占用、运行时间、架构、依赖、快捷链接和只读更新检查。
+
+在 Linux 或 CI 中构建：
+
+```bash
+bash panel/build.sh
+```
+
+产物输出到 `dist/fnos-all/magpie-dashboard-<版本>-fnos-all.fpk`，详细说明见 [panel/README.md](panel/README.md)。
+
+发布仓库：https://github.com/FateLightX/magpie-fnos
+
+AI/开发文档入口：[AGENTS.md](AGENTS.md)、[llms.txt](llms.txt)、[docs/AI_CONTEXT.md](docs/AI_CONTEXT.md)、[docs/panel-development.md](docs/panel-development.md)。
