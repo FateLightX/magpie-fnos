@@ -9,6 +9,7 @@
     checking: false,
     autoChecked: false,
     lastError: '',
+    lanWebUrl: '',
     gatewayUrl: 'http://127.0.0.1:3425',
     toastTimer: null
   };
@@ -28,8 +29,8 @@
 
   function webUrl(port) {
     var safePort = Number(port) > 0 && Number(port) <= 65535 ? Number(port) : 3430;
-    if (location.pathname.indexOf('/app/magpie/panel') === 0) {
-      return '/app/magpie/';
+    if (state.lanWebUrl) {
+      return state.lanWebUrl;
     }
     return 'http://' + formattedHost() + ':' + safePort + '/';
   }
@@ -198,7 +199,7 @@
     var bun = deps.bun || {};
     var binary = deps.binary || {};
 
-    $('panelVersion').textContent = 'v' + (panel.version || '1.0.4');
+    $('panelVersion').textContent = 'v' + (panel.version || '1.0.5');
     $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie/panel';
 
     var health = magpie.health || 'stopped';
@@ -214,7 +215,6 @@
     }
 
     $('runtimeVersion').textContent = magpie.version ? 'v' + magpie.version : '—';
-    $('packageVersion').textContent = 'fnOS 包 ' + (magpie.package_version ? 'v' + magpie.package_version : '—');
 
     var cpu = Number(magpie.cpu_percent);
     $('cpuVal').textContent = isFinite(cpu) && magpie.cpu_percent !== null ? cpu.toFixed(1) : '—';
@@ -237,9 +237,9 @@
     $('archLink').textContent = arch.static === true ? 'static' : arch.static === false ? 'dynamic' : '—';
 
     var port = Number(web.port) || 3430;
+    state.lanWebUrl = web.lan_url ? safeUrl(web.lan_url, '') : '';
     var openUrl = webUrl(port);
-    var viaGateway = location.pathname.indexOf('/app/magpie/panel') === 0;
-    $('webAddr').textContent = viaGateway ? '/app/magpie/' : (web.addr || ('0.0.0.0:' + port));
+    $('webAddr').textContent = web.addr || ('0.0.0.0:' + port);
     $('webAddr').title = web.addr || ('0.0.0.0:' + port);
     $('webStatusTag').textContent = web.reachable ? '可访问' : '不可访问';
     $('webStatusTag').className = web.reachable ? '' : 'warn-tag';
@@ -247,9 +247,11 @@
     $('openWebSide').href = openUrl;
 
     var gatewayAddress = gateway.addr || '127.0.0.1:3425';
-    state.gatewayUrl = safeUrl(gateway.url, 'http://' + gatewayAddress);
-    $('gatewayAddr').textContent = gatewayAddress;
-    $('gatewayStatusTag').textContent = gateway.healthy ? '仅本机' : '异常';
+    var gatewayLanUrl = gateway.lan_url ? safeUrl(gateway.lan_url, '') : '';
+    state.gatewayUrl = gatewayLanUrl || safeUrl(gateway.url, 'http://' + gatewayAddress);
+    $('gatewayAddr').textContent = gateway.lan_addr || gatewayAddress;
+    $('gatewayStatusTag').textContent = gateway.lan_url ? '局域网' : gateway.healthy ? '仅本机' : '异常';
+    $('gatewayStatusTag').title = gateway.lan_url ? '局域网调用需要 Magpie 网关 Key' : '';
     $('gatewayStatusTag').className = gateway.healthy ? 'muted-tag' : 'warn-tag';
 
     var serviceHealth = $('serviceHealth');
@@ -343,7 +345,10 @@
       $('fnosMain').textContent = '—';
       $('fnosSub').textContent = '未获取到应用包版本';
     }
-    $('fnosLink').href = safeUrl(fnos.release_url, 'https://github.com/FateLightX/magpie-fnos/releases');
+    var fnosFallback = fnos.repo && fnos.latest
+      ? 'https://github.com/' + fnos.repo + '/releases/tag/v' + fnos.latest
+      : 'https://github.com/FateLightX/magpie-fnos/releases';
+    $('fnosLink').href = safeUrl(fnos.release_url, fnosFallback);
   }
 
   function maybeAutoCheck(update) {

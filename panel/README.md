@@ -25,7 +25,7 @@
 - Web 界面与本地网关状态、复制网关地址、打开上游/发布仓库
 - 只读检查两类更新：
   - `yetone/magpie-releases` 的上游内核
-  - 发布仓库 `FateLightX/magpie-fnos` 与原仓库 `YUNXI-fi/magpie-fnos` 中含 `magpie-<ver>-fnos-*.fpk` 主包资产的 Release
+  - 发布仓库 `FateLightX/magpie-fnos` 中含 `magpie-<ver>-fnos-*.fpk` 主包资产的 Release
 
 ## 构建
 
@@ -51,7 +51,7 @@ dist/SHA256SUMS
 ## 安装与升级
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.5-fnos-x86.fpk
 ```
 
 安装后桌面仍只有一个「magpie」图标，点击打开内置面板 `/app/magpie/panel/`。面板的「打开 Web 界面」使用 `/app/magpie/`，实际由 `web.sock` 代理到 3430。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
@@ -65,7 +65,8 @@ appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
 - Web 入口通过 `web.sock` 提供：`gatewaySocket=web.sock`、`gatewayPrefix=/app/magpie`、`url=/app/magpie/`；`web_proxy.py` 做原始 TCP 转发，支持 HTTP/WebSocket。
 - 除 `/api/health` 外，`/api/*` 要求 fnOS 网关传入的 `X-Trim-Userid`；静态资源允许直接加载。
 - 面板不读取、不返回 `web.key`、`settings.json` 等敏感内容。
-- “打开 Web 界面”使用 `/app/magpie/`（fnOS 网关），首次访问可能需要输入安装 magpie 时设置的密钥。
+- “打开 Web 界面”使用服务端识别的 NAS 局域网地址 + `3430`；首次访问可能需要输入安装 magpie 时设置的密钥。
+- “复制网关地址”使用 NAS 局域网地址 + `3425`（仅当网关监听 `0.0.0.0/[::]`）；调用需要 Magpie 网关 Key。
 
 ## 数据来源
 

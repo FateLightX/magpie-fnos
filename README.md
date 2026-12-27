@@ -17,7 +17,7 @@
 | ARM64 | `magpie-<版本>-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.5-fnos-x86.fpk
 ```
 
 这个包就是原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，会**覆盖升级**之前安装的 magpie，不会新增第二个应用：
@@ -33,6 +33,7 @@ appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
 
 - 桌面点击「magpie」打开内置控制面板（fnOS 统一网关 `/app/magpie/panel/`）
 - 面板的「打开 Web 界面」使用 `/app/magpie/`，由 `web.sock` 代理到本机 `3430`
+- 「打开 Web 界面」和「复制网关地址」优先展示 NAS 局域网地址（例如 `10.0.0.5:3430` / `10.0.0.5:3425`），不再固定回环地址
 - 运行版本、应用包版本、PID、模型数、健康状态
 - CPU 占用、RSS 内存占用、运行时间、主机架构、二进制 ELF 信息
 - 依赖列表与 Bun 运行时版本/路径
@@ -43,7 +44,8 @@ appcenter-cli install-fpk magpie-1.0.4-fnos-x86.fpk
 ## 使用
 
 - 控制面板：桌面点击「magpie」，或访问 `https://<nas>:5667/app/magpie/panel/`
-- magpie 网页：面板按钮打开 `/app/magpie/`（fnOS 网关经 `web.sock` 代理到 3430）；也可访问 `http://<设备地址>:3430`
+- magpie 网页：面板按钮打开 `http://<NAS 局域网地址>:3430/`
+- 局域网网关：复制按钮给出 `http://<NAS 局域网地址>:3425/`（调用需 Magpie 网关 Key）
 - 本地模型网关：`http://127.0.0.1:3425`，供运行在本机的 Agent 使用
 - 数据与配置：`/vol1/@appdata/magpie`（`/var/apps/magpie/var` 指向该目录），升级后保留
 - 运行用户：`config/privilege` 使用 `run-as: package`，fnOS 映射为以 `appname` 命名的专用用户 `magpie`
@@ -59,8 +61,8 @@ bash packaging/build.sh
 脚本只下载 `fnpack 1.2.3`，把 `panel/app/` 内嵌到应用包的 `target/panel/`；**不再把 magpie 二进制打进 fpk**。输出：
 
 ```text
-dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk
-dist/fnos-arm64/magpie-1.0.4-fnos-arm64.fpk
+dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.5-fnos-arm64.fpk
 dist/SHA256SUMS
 ```
 
@@ -108,5 +110,5 @@ docs/                     # AI/开发/API/Release 文档
 - [docs/panel-architecture.md](docs/panel-architecture.md)
 - [docs/panel-api.md](docs/panel-api.md)
 - [docs/panel-development.md](docs/panel-development.md)
-- [docs/releases/panel-v1.0.4.md](docs/releases/panel-v1.0.4.md)
+- [docs/releases/panel-v1.0.5.md](docs/releases/panel-v1.0.5.md)
 - [panel/README.md](panel/README.md)

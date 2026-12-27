@@ -42,7 +42,6 @@ ENV_KEYS = [
     "PANEL_UPDATE_MIN_INTERVAL",
     "PANEL_VERSION",
     "PANEL_FPK_REPO",
-    "PANEL_ORIGINAL_FPK_REPO",
     "GATEWAY_PREFIX",
     "WWW_DIR",
     "SOCKET_PATH",
@@ -205,7 +204,7 @@ class BaseFixture(unittest.TestCase):
         self.binary.write_text("#!/bin/sh\necho 'magpie 0.1.4405'\n", encoding="utf-8")
         self.binary.chmod(0o755)
         (self.app_root / "manifest").write_text(
-            "appname = magpie\nversion = 1.0.4\nplatform = x86\n"
+            "appname = magpie\nversion = 1.0.5\nplatform = x86\n"
             "service_port = 3430\ninstall_dep_apps = bunjs\n",
             encoding="utf-8",
         )
@@ -265,9 +264,8 @@ class BaseFixture(unittest.TestCase):
             "PANEL_CPU_SAMPLE_WAIT": "0.01",
             "PANEL_UPDATE_CACHE_SECONDS": "600",
             "PANEL_UPDATE_MIN_INTERVAL": "1",
-            "PANEL_VERSION": "1.0.4",
+            "PANEL_VERSION": "1.0.5",
             "PANEL_FPK_REPO": "release-owner/magpie-fnos",
-            "PANEL_ORIGINAL_FPK_REPO": "original-owner/magpie-fnos",
             "GATEWAY_PREFIX": "/app/magpie/panel",
             "WWW_DIR": str(ROOT / "panel" / "app" / "www"),
             "SOCKET_PATH": str(self.tmp / "app.sock"),
@@ -386,12 +384,12 @@ class StatusAndApiTests(BaseFixture):
         panel = status["panel"]
         magpie = status["magpie"]
         self.assertEqual(panel["name"], "magpie-panel")
-        self.assertEqual(panel["version"], "1.0.4")
+        self.assertEqual(panel["version"], "1.0.5")
         self.assertEqual(panel["gateway_prefix"], "/app/magpie/panel")
         self.assertEqual(magpie["health"], "healthy")
         self.assertEqual(magpie["pid"], 43210)
         self.assertEqual(magpie["version"], "0.1.4405")
-        self.assertEqual(magpie["package_version"], "1.0.4")
+        self.assertEqual(magpie["package_version"], "1.0.5")
         self.assertEqual(magpie["models"], 3)
         self.assertEqual(magpie["memory_rss_bytes"], 182600 * 1024)
         self.assertAlmostEqual(magpie["memory_percent"], 1.11, places=2)
@@ -409,8 +407,30 @@ class StatusAndApiTests(BaseFixture):
     def test_read_current_versions(self):
         versions = self.srv.read_current_versions()
         self.assertEqual(versions["runtime"], "0.1.4405")
-        self.assertEqual(versions["package"], "1.0.4")
-        self.assertEqual(versions["panel"], "1.0.4")
+        self.assertEqual(versions["package"], "1.0.5")
+        self.assertEqual(versions["panel"], "1.0.5")
+
+    def test_collect_status_builds_lan_urls(self):
+        gateway_json = self.data_dir / "home" / ".config" / "magpie" / "gateway.json"
+        payload = json.loads(gateway_json.read_text(encoding="utf-8"))
+        payload["addr"] = "[::]:3425"
+        gateway_json.write_text(json.dumps(payload), encoding="utf-8")
+        status = self.srv.collect_status()
+        web = status["magpie"]["web"]
+        gateway = status["magpie"]["gateway"]
+        if web["lan_host"]:
+            gateway_port = urllib.parse.urlsplit(self.env["PANEL_MAGPIE_GATEWAY_URL"]).port
+            self.assertEqual(
+                web["lan_url"],
+                f"http://{web['lan_host']}:{web['port']}/",
+            )
+            self.assertEqual(
+                gateway["lan_url"],
+                f"http://{web['lan_host']}:{gateway_port}/",
+            )
+        else:
+            self.assertIsNone(web["lan_url"])
+            self.assertIsNone(gateway["lan_url"])
 
     def test_trim_paths_resolve_installed_layout(self):
         old_app = os.environ.pop("PANEL_MAGPIE_APP_DIR", None)
@@ -441,11 +461,11 @@ class StatusAndApiTests(BaseFixture):
     def test_check_updates_prefers_merged_main_package(self):
         panel_releases = [
             release(
-                "v1.0.4",
+                "v1.0.5",
                 "2026-12-27T21:50:00Z",
                 [
-                    ("magpie-1.0.4-fnos-x86.fpk", "https://example.invalid/magpie-1.0.4-x86.fpk"),
-                    ("magpie-1.0.4-fnos-arm64.fpk", "https://example.invalid/magpie-1.0.4-arm64.fpk"),
+                    ("magpie-1.0.5-fnos-x86.fpk", "https://example.invalid/magpie-1.0.5-x86.fpk"),
+                    ("magpie-1.0.5-fnos-arm64.fpk", "https://example.invalid/magpie-1.0.5-arm64.fpk"),
                 ],
             ),
             release(
@@ -466,12 +486,17 @@ class StatusAndApiTests(BaseFixture):
         self.assertTrue(update["ok"])
         self.assertEqual(update["upstream"]["latest"], "0.1.7875")
         self.assertTrue(update["upstream"]["has_update"])
-        self.assertEqual(update["fnos"]["latest"], "1.0.4")
-        self.assertEqual(update["fnos"]["current"], "1.0.4")
+        self.assertEqual(update["fnos"]["latest"], "1.0.5")
+        self.assertEqual(update["fnos"]["current"], "1.0.5")
         self.assertFalse(update["fnos"]["has_update"])
-        self.assertEqual(update["fnos"]["asset_url"], "https://example.invalid/magpie-1.0.4-x86.fpk")
-        self.assertEqual(update["panel"]["latest"], "1.0.4")
-        self.assertEqual(update["panel"]["current"], "1.0.4")
+        self.assertEqual(update["fnos"]["repo"], "release-owner/magpie-fnos")
+        self.assertEqual(
+            update["fnos"]["release_url"],
+            "https://github.com/release-owner/magpie-fnos/releases/tag/v1.0.5",
+        )
+        self.assertEqual(update["fnos"]["asset_url"], "https://example.invalid/magpie-1.0.5-x86.fpk")
+        self.assertEqual(update["panel"]["latest"], "1.0.5")
+        self.assertEqual(update["panel"]["current"], "1.0.5")
         self.assertFalse(update["panel"]["has_update"])
         self.assertEqual(update["panel"]["asset_url"], update["fnos"]["asset_url"])
 
@@ -492,11 +517,42 @@ class StatusAndApiTests(BaseFixture):
         ]
         configure_github(self, panel_releases, original_releases)
         update = self.srv.check_updates(force=True)
-        self.assertEqual(update["fnos"]["latest"], "0.1.4409")
-        self.assertEqual(update["fnos"]["asset_url"], "https://example.invalid/original-x86.fpk")
-        self.assertEqual(update["panel"]["latest"], "0.1.4409")
+        self.assertIsNone(update["fnos"]["latest"])
+        self.assertIsNone(update["fnos"]["release_url"])
+        self.assertIsNone(update["fnos"]["asset_url"])
+        self.assertIsNone(update["panel"]["latest"])
         self.assertFalse(update["panel"]["has_update"])
-        self.assertNotIn("dashboard.fpk", update["panel"]["asset_url"])
+        self.assertIsNone(update["panel"]["asset_url"])
+
+    def test_load_update_cache_discards_old_repo_release_url(self):
+        self.panel_data.mkdir(parents=True, exist_ok=True)
+        cache_file = self.panel_data / "update-cache.json"
+        cache_file.write_text(
+            json.dumps(
+                {
+                    "checked_at": "2026-12-27T23:43:44Z",
+                    "checked_at_epoch": 1798415024.0,
+                    "ok": True,
+                    "error": None,
+                    "fnos": {
+                        "latest": "0.1.4409",
+                        "release_url": "https://github.com/YUNXI-fi/magpie-fnos/releases/tag/v0.1.4409",
+                        "asset_url": "https://example.invalid/old.fpk",
+                    },
+                    "panel": {
+                        "latest": "0.1.4409",
+                        "release_url": "https://github.com/YUNXI-fi/magpie-fnos/releases/tag/v0.1.4409",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.srv._update_cache = None
+        self.srv._update_cache_loaded = False
+        loaded = self.srv.load_update_cache()
+        self.assertIsNone(loaded["fnos"]["latest"])
+        self.assertIsNone(loaded["fnos"]["release_url"])
+        self.assertIsNone(loaded["checked_at"])
 
     def test_http_api_over_unix_socket(self):
         sock_path = Path(self.env["SOCKET_PATH"])
@@ -510,7 +566,7 @@ class StatusAndApiTests(BaseFixture):
             health = json.loads(body)
             self.assertTrue(health["ok"])
             self.assertEqual(health["name"], "magpie-panel")
-            self.assertEqual(health["version"], "1.0.4")
+            self.assertEqual(health["version"], "1.0.5")
             self.assertEqual(health["gateway_prefix"], "/app/magpie/panel")
 
             status, _, _ = unix_request(sock_path, "GET", "/api/status")
@@ -526,7 +582,7 @@ class StatusAndApiTests(BaseFixture):
             payload = json.loads(body)
             self.assertTrue(payload["ok"])
             self.assertEqual(payload["status"]["magpie"]["version"], "0.1.4405")
-            self.assertEqual(payload["status"]["magpie"]["package_version"], "1.0.4")
+            self.assertEqual(payload["status"]["magpie"]["package_version"], "1.0.5")
 
             status, headers, body = unix_request(sock_path, "GET", "/app/magpie/panel/")
             self.assertEqual(status, 200)
@@ -572,7 +628,7 @@ class LifecycleTests(BaseFixture):
         shutil.copy2(ROOT / "panel" / "app" / "server.py", panel_dir / "server.py")
         shutil.copy2(ROOT / "panel" / "app" / "web_proxy.py", panel_dir / "web_proxy.py")
         (installed / "manifest").write_text(
-            "appname=magpie\nversion=1.0.4\ndisplay_name=magpie\nplatform=x86\n"
+            "appname=magpie\nversion=1.0.5\ndisplay_name=magpie\nplatform=x86\n"
             "service_port=3430\ninstall_dep_apps=bunjs\n",
             encoding="utf-8",
         )
@@ -609,7 +665,7 @@ class LifecycleTests(BaseFixture):
                 "TRIM_APPDEST": str(app_target),
                 "TRIM_PKGVAR": str(data_dir),
                 "TRIM_APPDEST_SOCK": str(sock),
-                "TRIM_APPVER": "1.0.4",
+                "TRIM_APPVER": "1.0.5",
                 "TRIM_SERVICE_PORT": str(service_port),
                 "MAGPIE_UPDATE_OFF": "1",
                 "PANEL_DATA_DIR": str(data_dir),
@@ -663,8 +719,8 @@ class LifecycleTests(BaseFixture):
             self.assertEqual(code, 200)
             payload = json.loads(body)
             self.assertTrue(payload["ok"])
-            self.assertEqual(payload["status"]["panel"]["version"], "1.0.4")
-            self.assertEqual(payload["status"]["magpie"]["package_version"], "1.0.4")
+            self.assertEqual(payload["status"]["panel"]["version"], "1.0.5")
+            self.assertEqual(payload["status"]["magpie"]["package_version"], "1.0.5")
         finally:
             stop = subprocess.run(
                 ["bash", str(main_script), "stop"],
@@ -840,8 +896,8 @@ class PackagingTests(unittest.TestCase):
     def test_manifest_and_ui_config(self):
         manifest = srv.parse_manifest(ROOT / "packaging" / "manifest")
         self.assertEqual(manifest["appname"], "magpie")
-        self.assertEqual(manifest["version"], "1.0.4")
-        self.assertEqual((ROOT / "packaging" / "VERSION").read_text().strip(), "1.0.4")
+        self.assertEqual(manifest["version"], "1.0.5")
+        self.assertEqual((ROOT / "packaging" / "VERSION").read_text().strip(), "1.0.5")
         self.assertEqual(manifest["display_name"], "magpie")
         self.assertEqual(manifest["platform"], "x86")
         self.assertEqual(manifest["service_port"], "3430")
@@ -917,7 +973,7 @@ class PackagingTests(unittest.TestCase):
                 {
                     "FNPACK": str(fake),
                     "MAGPIE_CACHE": str(cache),
-                    "PKG_VERSION": "1.0.4",
+                    "PKG_VERSION": "1.0.5",
                 }
             )
             proc = subprocess.run(
@@ -928,8 +984,8 @@ class PackagingTests(unittest.TestCase):
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
-            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.4-fnos-x86.fpk"
-            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.4-fnos-arm64.fpk"
+            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.5-fnos-x86.fpk"
+            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.5-fnos-arm64.fpk"
             self.assertTrue(x86.is_file())
             self.assertTrue(arm.is_file())
 
@@ -940,11 +996,11 @@ class PackagingTests(unittest.TestCase):
                 digest, name = line.split("  ", 1)
                 sums[name] = digest
             self.assertEqual(
-                sums["magpie-1.0.4-fnos-x86.fpk"],
+                sums["magpie-1.0.5-fnos-x86.fpk"],
                 hashlib.sha256(x86.read_bytes()).hexdigest(),
             )
             self.assertEqual(
-                sums["magpie-1.0.4-fnos-arm64.fpk"],
+                sums["magpie-1.0.5-fnos-arm64.fpk"],
                 hashlib.sha256(arm.read_bytes()).hexdigest(),
             )
 
@@ -953,7 +1009,7 @@ class PackagingTests(unittest.TestCase):
                 for expected in ("manifest", "app.tgz", "cmd/main", "config/privilege", "ICON.PNG"):
                     self.assertIn(expected, names)
                 manifest = outer.extractfile("manifest").read().decode("utf-8")
-                self.assertIn("version=1.0.4", manifest)
+                self.assertIn("version=1.0.5", manifest)
                 self.assertIn("platform=x86", manifest)
                 inner_bytes = outer.extractfile("app.tgz").read()
 

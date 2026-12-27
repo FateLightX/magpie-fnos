@@ -1,5 +1,7 @@
 # magpie v1.0.4
 
+> v1.0.5 起「打开 Web 界面」和「复制网关地址」改为优先使用 NAS 局域网 IP；本页保留 v1.0.4 历史说明。
+
 调整 fnOS 入口路由：
 
 - `/app/magpie/` 现在通过 `web.sock` 代理到 magpie Web 的 `127.0.0.1:3430`

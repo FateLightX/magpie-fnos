@@ -17,7 +17,7 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前发布版本：`1.0.4`（tag `v1.0.4`）
+- 当前发布版本：`1.0.5`（tag `v1.0.5`）
 - 历史 `v1.0.0` / `v1.0.1` 是旧的独立 `magpie-dashboard` 面板包，仅作历史记录；不要再新增独立面板应用。
 
 ## 2. 不可破坏的约束
@@ -80,7 +80,7 @@
 | `panel/app/web_proxy.py` | Unix socket → `127.0.0.1:3430` 原始 TCP 代理 |
 | `panel/app/server.py` | Python 3 标准库后端：静态页、状态采集、更新检查、鉴权 |
 | `panel/app/www/` | 面板静态资源（`index.html` / `app.css` / `app.js` / `assets`） |
-| `panel/tests/test_server.py` | 20 项单元/集成/生命周期/打包测试（含自动下载校验和 Web 代理） |
+| `panel/tests/test_server.py` | 22 项单元/集成/生命周期/打包测试（含自动下载、LAN 地址、缓存清理和 Web 代理） |
 | `panel/README.md` | 面板功能与运行说明 |
 | `preview/index.html` | 静态 UI 设计预览（模拟数据） |
 | `docs/` | AI 上下文、架构、API、开发发布、Release 说明 |
@@ -99,14 +99,14 @@ python3 -m unittest discover -s panel/tests -v
 # 构建 fpk（需要 Linux；fnpack 为 Linux 二进制）
 bash packaging/build.sh
 # 产物：
-# dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk
-# dist/fnos-arm64/magpie-1.0.4-fnos-arm64.fpk
+# dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk
+# dist/fnos-arm64/magpie-1.0.5-fnos-arm64.fpk
 # dist/SHA256SUMS
 
 # 解包检查
-tar -tzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk
-tar -xOzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk manifest
-tar -xOzf dist/fnos-x86/magpie-1.0.4-fnos-x86.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk manifest
+tar -xOzf dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk app.tgz | tar -tzf -
 ```
 
 本地运行面板后端（不经过 fnOS 网关，仅开发用）：
@@ -122,7 +122,7 @@ python3 panel/app/server.py
 ## 6. 运行契约速查
 
 - `packaging/cmd/main` 读取：`TRIM_APPNAME`、`TRIM_APPDEST`、`TRIM_PKGVAR`、`TRIM_APPDEST_SOCK`、`TRIM_APPVER`。
-- 服务端关键环境变量：`GATEWAY_PREFIX`、`WWW_DIR`、`SOCKET_PATH`、`PANEL_DATA_DIR`、`PANEL_VERSION`、`PANEL_FPK_REPO`、`PANEL_ORIGINAL_FPK_REPO`、`PANEL_GITHUB_API`；Web 代理使用 `WEB_PROXY_SOCKET`、`WEB_PROXY_HOST`、`WEB_PROXY_PORT`。
+- 服务端关键环境变量：`GATEWAY_PREFIX`、`WWW_DIR`、`SOCKET_PATH`、`PANEL_DATA_DIR`、`PANEL_VERSION`、`PANEL_FPK_REPO`、`PANEL_GITHUB_API`；Web 代理使用 `WEB_PROXY_SOCKET`、`WEB_PROXY_HOST`、`WEB_PROXY_PORT`。
 - 测试/开发可覆盖：`PANEL_MAGPIE_APP_DIR`、`PANEL_MAGPIE_DATA_DIR`、`PANEL_MAGPIE_BIN`、`PANEL_MAGPIE_GATEWAY_URL`、`PANEL_MAGPIE_WEB_PORT`、`PANEL_BUN_BIN`、`PANEL_PROC_ROOT`、`PANEL_ALLOW_NO_AUTH`、`PANEL_PORT`。
 - 数据来源：
   - 运行版本/PID/模型数：`GET http://127.0.0.1:3425/`（回环）
@@ -131,6 +131,7 @@ python3 panel/app/server.py
   - CPU/内存：`/proc/<pid>/stat`、`/proc/<pid>/status`
   - 架构：`uname -m` + ELF 头（`e_machine` / `PT_INTERP`）
   - Bun：`/var/apps/bunjs/target/bin/bun` 或 `/var/apps/*/target/bin/bun`
+- 局域网地址：服务端 `host_lan_ip()` 通过 UDP 默认路由探测 IPv4；`web.lan_url` 用于打开 Web，`gateway.lan_url` 用于复制网关（仅网关监听 `0.0.0.0/[::]` 时）。
 - 面板内部名称是 `magpie-panel`，但应用 `appname` 始终是 `magpie`。
 
 ## 7. 版本与更新语义
@@ -139,7 +140,7 @@ python3 panel/app/server.py
 - 应用包版本（`magpie.package_version`）来自 `/var/apps/magpie/manifest`。
 - 面板版本（`panel.version`）跟随 fpk 版本（`TRIM_APPVER` / manifest）。
 - 上游内核：`yetone/magpie-releases` 最新 Release；`cmd/main start` 会自动下载并替换二进制。
-- fnOS 应用包：发布仓库和原打包仓库中，含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release。
+- fnOS 应用包：只从当前发布仓库 `FateLightX/magpie-fnos` 中含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release 获取；不再回退到原 `YUNXI-fi` 旧包。
 - 旧 `magpie-dashboard-*.fpk` Release 只作历史，不参与主包更新判断。
 - API 的 `update.panel` 与 `update.fnos` 指向同一个合并包版本（兼容旧字段）；前端只显示“magpie 内核”和“fnOS 应用包”两张卡。
 - 检查更新只读、缓存 600 秒，不触发 magpie 自更新。

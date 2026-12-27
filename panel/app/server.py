@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 PANEL_NAME = "magpie-panel"
-DEFAULT_PANEL_VERSION = "1.0.4"
+DEFAULT_PANEL_VERSION = "1.0.5"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -73,7 +73,6 @@ UPDATE_MIN_INTERVAL = _env_int("PANEL_UPDATE_MIN_INTERVAL", 5, 1, 3600)
 GITHUB_API = (os.environ.get("PANEL_GITHUB_API") or "https://api.github.com").rstrip("/")
 UPSTREAM_REPO = "yetone/magpie-releases"
 FPK_REPO = (os.environ.get("PANEL_FPK_REPO") or "FateLightX/magpie-fnos").strip()
-ORIGINAL_FPK_REPO = (os.environ.get("PANEL_ORIGINAL_FPK_REPO") or "YUNXI-fi/magpie-fnos").strip()
 UPDATE_CACHE_FILE = PANEL_DATA_DIR / "update-cache.json"
 PROC_ROOT = Path(os.environ.get("PANEL_PROC_ROOT") or "/proc")
 
@@ -238,6 +237,25 @@ def gateway_url() -> str:
 def gateway_addr(url: str) -> str:
     parsed = urllib.parse.urlsplit(url)
     return parsed.netloc or "127.0.0.1:3425"
+
+
+def host_lan_ip() -> Optional[str]:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("1.1.1.1", 80))
+            address = probe.getsockname()[0]
+            if address and not address.startswith("127."):
+                return address
+    except OSError:
+        pass
+    try:
+        for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            address = item[4][0]
+            if address and not address.startswith("127."):
+                return address
+    except OSError:
+        pass
+    return None
 
 
 def web_port(manifest: Dict[str, str]) -> int:
@@ -664,6 +682,7 @@ def collect_status() -> Dict[str, Any]:
     gw_addr = gateway_addr(gw_url)
     gateway_info = fetch_gateway_info(gw_url)
     gateway_json = read_gateway_json(paths["data_dir"])
+    lan_ip = host_lan_ip()
     if gateway_info is None and isinstance(gateway_json.get("addr"), str) and gateway_json["addr"].strip():
         gw_addr = gateway_json["addr"].strip()
 
@@ -740,6 +759,20 @@ def collect_status() -> Dict[str, Any]:
     platform_name = arch_platform(arch_host, elf.get("arch"), manifest)
     bun = resolve_bun()
     port = web_port(manifest)
+    gateway_port = urllib.parse.urlsplit(gw_url).port or 3425
+    gateway_listen_addr = str(gateway_json.get("addr") or "").strip().lower()
+    gateway_lan_available = bool(
+        lan_ip
+        and (
+            gateway_listen_addr.startswith("0.0.0.0:")
+            or gateway_listen_addr.startswith("[::]:")
+            or gateway_listen_addr.startswith(":::")
+        )
+    )
+    web_addr = f"{lan_ip}:{port}" if lan_ip else f"0.0.0.0:{port}"
+    web_lan_url = f"http://{lan_ip}:{port}/" if lan_ip else None
+    gateway_lan_addr = f"{lan_ip}:{gateway_port}" if gateway_lan_available else None
+    gateway_lan_url = f"http://{gateway_lan_addr}/" if gateway_lan_addr else None
     declared_deps = parse_install_deps(manifest.get("install_dep_apps", ""))
 
     models = None
@@ -802,12 +835,16 @@ def collect_status() -> Dict[str, Any]:
             "web": {
                 "host": "0.0.0.0",
                 "port": port,
-                "addr": f"0.0.0.0:{port}",
+                "addr": web_addr,
+                "lan_host": lan_ip,
+                "lan_url": web_lan_url,
                 "reachable": web_reachable(port),
             },
             "gateway": {
                 "url": gw_url,
                 "addr": gw_addr,
+                "lan_addr": gateway_lan_addr,
+                "lan_url": gateway_lan_url,
                 "healthy": gateway_info is not None,
             },
         },
@@ -831,8 +868,8 @@ def default_update_state() -> Dict[str, Any]:
         "ok": None,
         "error": None,
         "upstream": {"latest": None, "release_url": None, "published_at": None},
-        "fnos": {"latest": None, "release_url": None, "published_at": None, "asset_url": None},
-        "panel": {"latest": None, "release_url": None, "asset_url": None},
+        "fnos": {"latest": None, "repo": FPK_REPO, "release_url": None, "published_at": None, "asset_url": None},
+        "panel": {"latest": None, "repo": FPK_REPO, "release_url": None, "asset_url": None},
     }
 
 
@@ -844,6 +881,14 @@ def load_update_cache() -> Dict[str, Any]:
                 raw = UPDATE_CACHE_FILE.read_text(encoding="utf-8", errors="replace")
                 loaded = json.loads(raw)
                 if isinstance(loaded, dict):
+                    fnos = loaded.get("fnos")
+                    if isinstance(fnos, dict):
+                        release_url = fnos.get("release_url")
+                        if release_url and f"/{FPK_REPO}/" not in str(release_url):
+                            loaded["fnos"] = default_update_state()["fnos"]
+                            loaded["panel"] = default_update_state()["panel"]
+                            loaded["checked_at"] = None
+                            loaded["checked_at_epoch"] = None
                     _update_cache = loaded
             except (OSError, ValueError):
                 _update_cache = None
@@ -973,13 +1018,6 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         panel_future = pool.submit(github_get, f"{GITHUB_API}/repos/{FPK_REPO}/releases?per_page=10")
-        if ORIGINAL_FPK_REPO and ORIGINAL_FPK_REPO != FPK_REPO:
-            original_future = pool.submit(
-                github_get,
-                f"{GITHUB_API}/repos/{ORIGINAL_FPK_REPO}/releases?per_page=10",
-            )
-        else:
-            original_future = None
         upstream_future = pool.submit(github_get, f"{GITHUB_API}/repos/{UPSTREAM_REPO}/releases/latest")
         errors: List[str] = []
         try:
@@ -987,14 +1025,6 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
         except Exception as exc:
             panel_releases = None
             errors.append(f"发布仓库: {exc}")
-        if original_future is not None:
-            try:
-                original_releases = original_future.result()
-            except Exception as exc:
-                original_releases = None
-                errors.append(f"原打包仓库: {exc}")
-        else:
-            original_releases = panel_releases
         try:
             upstream_release = upstream_future.result()
         except Exception as exc:
@@ -1023,33 +1053,34 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
     # panel component share the same release assets. Legacy panel-only
     # releases (magpie-dashboard-*.fpk) are ignored here.
     best_main: Optional[Tuple[Tuple[int, ...], str, Dict[str, Any], Dict[str, Any]]] = None
-    for releases in (stable_releases(panel_releases), stable_releases(original_releases)):
-        for release in releases:
-            asset = _find_asset(release, lambda name: _is_main_package_asset(name, arch_key))
-            if not asset:
-                continue
-            asset_name = str(asset.get("name") or "")
-            asset_version = _main_asset_version(asset_name)
-            if not asset_version:
-                continue
-            parsed = parse_version(asset_version)
-            if parsed is None:
-                continue
-            published = str(release.get("published_at") or "")
-            candidate = (parsed, published, release, asset)
-            if best_main is None or candidate[:2] > best_main[:2]:
-                best_main = candidate
+    for release in stable_releases(panel_releases):
+        asset = _find_asset(release, lambda name: _is_main_package_asset(name, arch_key))
+        if not asset:
+            continue
+        asset_name = str(asset.get("name") or "")
+        asset_version = _main_asset_version(asset_name)
+        if not asset_version:
+            continue
+        parsed = parse_version(asset_version)
+        if parsed is None:
+            continue
+        published = str(release.get("published_at") or "")
+        candidate = (parsed, published, release, asset)
+        if best_main is None or candidate[:2] > best_main[:2]:
+            best_main = candidate
     if best_main is not None:
         _, _, release, asset = best_main
         version = _main_asset_version(str(asset.get("name") or ""))
         data["fnos"] = {
             "latest": version,
+            "repo": FPK_REPO,
             "release_url": release.get("html_url") or f"https://github.com/{FPK_REPO}/releases/latest",
             "published_at": release.get("published_at"),
             "asset_url": asset.get("browser_download_url"),
         }
         data["panel"] = {
             "latest": version,
+            "repo": FPK_REPO,
             "release_url": data["fnos"]["release_url"],
             "asset_url": asset.get("browser_download_url"),
         }
