@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 PANEL_NAME = "magpie-panel"
-DEFAULT_PANEL_VERSION = "1.0.5"
+DEFAULT_PANEL_VERSION = "1.0.6"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -1306,7 +1306,7 @@ class PanelHandler(BaseHTTPRequestHandler):
         if not content_type:
             guessed, _ = mimetypes.guess_type(str(target))
             content_type = guessed or "application/octet-stream"
-        cache = "no-cache" if target.name == "index.html" else "public, max-age=3600"
+        cache = "no-cache" if target.name in {"index.html", "app.js", "app.css"} else "public, max-age=3600"
         self._send_bytes(200, body, content_type, cache)
 
     def do_GET(self) -> None:

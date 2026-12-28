@@ -51,7 +51,7 @@ dist/SHA256SUMS
 ## 安装与升级
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.5-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.6-fnos-x86.fpk
 ```
 
 安装后桌面仍只有一个「magpie」图标，点击打开内置面板 `/app/magpie/panel/`。面板的「打开 Web 界面」使用 `/app/magpie/`，实际由 `web.sock` 代理到 3430。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
@@ -78,6 +78,8 @@ appcenter-cli install-fpk magpie-1.0.5-fnos-x86.fpk
 - Bun 依赖：`/var/apps/bunjs/target/bin/bun` 或 `/var/apps/*/target/bin/bun` 的 `--version`
 
 面板与 magpie 运行在同一个应用用户下，但仍按只读方式采集；系统限制 `/proc` 时对应字段显示 `—`。
+
+如果 magpie CPU 出现周期性高占用，优先检查 Settings → Privacy & Security 的“使用本地模型查找”；`astrlink-guard` 在 CPU 上处理长请求可能占用多核，关闭该开关可保留规则脱敏并显著降低 CPU。
 
 ## 更新检查说明
 

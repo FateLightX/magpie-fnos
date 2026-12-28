@@ -17,7 +17,7 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前发布版本：`1.0.5`（tag `v1.0.5`）
+- 当前发布版本：`1.0.6`（tag `v1.0.6`）
 - 历史 `v1.0.0` / `v1.0.1` 是旧的独立 `magpie-dashboard` 面板包，仅作历史记录；不要再新增独立面板应用。
 
 ## 2. 不可破坏的约束
@@ -80,7 +80,7 @@
 | `panel/app/web_proxy.py` | Unix socket → `127.0.0.1:3430` 原始 TCP 代理 |
 | `panel/app/server.py` | Python 3 标准库后端：静态页、状态采集、更新检查、鉴权 |
 | `panel/app/www/` | 面板静态资源（`index.html` / `app.css` / `app.js` / `assets`） |
-| `panel/tests/test_server.py` | 22 项单元/集成/生命周期/打包测试（含自动下载、LAN 地址、缓存清理和 Web 代理） |
+| `panel/tests/test_server.py` | 23 项单元/集成/生命周期/打包测试（含自动下载、LAN 地址、缓存清理、DOM 绑定和 Web 代理） |
 | `panel/README.md` | 面板功能与运行说明 |
 | `preview/index.html` | 静态 UI 设计预览（模拟数据） |
 | `docs/` | AI 上下文、架构、API、开发发布、Release 说明 |
@@ -99,14 +99,14 @@ python3 -m unittest discover -s panel/tests -v
 # 构建 fpk（需要 Linux；fnpack 为 Linux 二进制）
 bash packaging/build.sh
 # 产物：
-# dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk
-# dist/fnos-arm64/magpie-1.0.5-fnos-arm64.fpk
+# dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk
+# dist/fnos-arm64/magpie-1.0.6-fnos-arm64.fpk
 # dist/SHA256SUMS
 
 # 解包检查
-tar -tzf dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk
-tar -xOzf dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk manifest
-tar -xOzf dist/fnos-x86/magpie-1.0.5-fnos-x86.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk manifest
+tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk app.tgz | tar -tzf -
 ```
 
 本地运行面板后端（不经过 fnOS 网关，仅开发用）：
@@ -157,4 +157,5 @@ python3 panel/app/server.py
 
 - fnOS 默认 Python 3 由 `packaging/cmd/main` 按候选路径探测；无 Python 3 时面板无法启动。
 - fnOS 可能跳过同版本 fpk 安装；重建同版本需递增版本或使用开发环境 `hot-apply`。
+- magpie 的“使用本地模型查找”会加载 `astrlink-guard` ONNX 模型，可能在多线程请求下产生 CPU 峰值；只需要规则脱敏时应关闭该开关，保留 `redact` / `redactPersonal`。
 - 本仓库验证环境不含真机 fnOS 安装；发布前建议在目标 NAS 上完成覆盖升级、`/app/magpie/panel/` 面板访问、`/app/magpie/` Web 访问和原 magpie 网页/网关回归检查。

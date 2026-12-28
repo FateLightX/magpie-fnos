@@ -21,7 +21,7 @@
 {
   "ok": true,
   "name": "magpie-panel",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "gateway_prefix": "/app/magpie/panel"
 }
 ```
@@ -36,7 +36,7 @@
   "status": {
     "panel": {
       "name": "magpie-panel",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "gateway_prefix": "/app/magpie/panel"
     },
     "magpie": {
@@ -44,7 +44,7 @@
       "health": "healthy",
       "pid": 12842,
       "version": "0.1.4405",
-      "package_version": "1.0.5",
+      "package_version": "1.0.6",
       "serves": "web",
       "models": 3,
       "started_at": "2026-12-24T06:12:00Z",
@@ -115,21 +115,21 @@
         "published_at": "2026-12-27T20:25:25Z"
       },
       "fnos": {
-        "current": "1.0.5",
-        "latest": "1.0.5",
+        "current": "1.0.6",
+        "latest": "1.0.6",
         "repo": "FateLightX/magpie-fnos",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.5",
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.6",
         "published_at": "2026-12-27T21:50:00Z",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.5/magpie-1.0.5-fnos-x86.fpk"
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.6/magpie-1.0.6-fnos-x86.fpk"
       },
       "panel": {
-        "current": "1.0.5",
-        "latest": "1.0.5",
+        "current": "1.0.6",
+        "latest": "1.0.6",
         "repo": "FateLightX/magpie-fnos",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.5",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.5/magpie-1.0.5-fnos-x86.fpk"
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.6",
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.6/magpie-1.0.6-fnos-x86.fpk"
       }
     }
   }
@@ -189,21 +189,21 @@
       "published_at": "2026-12-27T20:25:25Z"
     },
     "fnos": {
-      "current": "1.0.5",
-      "latest": "1.0.5",
+      "current": "1.0.6",
+      "latest": "1.0.6",
       "repo": "FateLightX/magpie-fnos",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.5",
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.6",
       "published_at": "2026-12-27T21:50:00Z",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.5/magpie-1.0.5-fnos-x86.fpk"
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.6/magpie-1.0.6-fnos-x86.fpk"
     },
     "panel": {
-      "current": "1.0.5",
-      "latest": "1.0.5",
+      "current": "1.0.6",
+      "latest": "1.0.6",
       "repo": "FateLightX/magpie-fnos",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.5",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.5/magpie-1.0.5-fnos-x86.fpk"
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.6",
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.6/magpie-1.0.6-fnos-x86.fpk"
     }
   }
 }
