@@ -37,7 +37,7 @@ target/panel/server.py（Python 3 stdlib）
   ├─ 读 /proc/<pid>/stat、/status、/uptime、/meminfo
   ├─ 读 magpie ELF：/var/apps/magpie/target/magpie
   ├─ 探测 Bun：/var/apps/bunjs/target/bin/bun 或 /var/apps/*/target/bin/bun
-  └─ GitHub API：发布仓库 + yetone/magpie-releases
+  └─ GitHub Releases 页面重定向：发布仓库 + yetone/magpie-releases
 
 同一个壳包的另一个进程：
   ├─ /var/apps/magpie/cmd/main start 先自动下载最新 magpie 二进制（SHA-256 校验）
@@ -136,7 +136,7 @@ target/panel/server.py（Python 3 stdlib）
 | `TRIM_APPDEST` | app 内容目录 | `/var/apps/magpie/target` |
 | `TRIM_PKGVAR` | 数据目录 | `/var/apps/magpie/var` |
 | `TRIM_APPDEST_SOCK` | 网关 socket | `${TRIM_APPDEST}/app.sock` |
-| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.7` |
+| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.8` |
 | `MAGPIE_REPO` | 上游 Release 仓库 | `https://github.com/yetone/magpie-releases` |
 | `MAGPIE_UPDATE_OFF` | 设为 `1` 跳过启动自动更新 | 未设置 |
 
@@ -279,14 +279,14 @@ target/panel/server.py（Python 3 stdlib）
 
 - 缓存文件：`<PANEL_DATA_DIR>/update-cache.json`，原子写入，0600。
 - TTL：`PANEL_UPDATE_CACHE_SECONDS`（默认 600s）；手动检查绕过 TTL，但受 `PANEL_UPDATE_MIN_INTERVAL`（默认 5s）限制。
-- 最多两个 GitHub 请求并发执行（发布仓库 Releases、上游 latest）；任一失败仍返回另一部分结果，`ok=false` 并写 `error`。
+- 最多两个 GitHub Releases 页面请求并发执行（发布仓库 latest、上游 latest），再对 fnOS 主包资产做一次 HEAD；任一失败仍返回另一部分结果，`ok=false` 并写 `error`。
 - 服务端串行化 `check_updates`（`_update_lock`）；`save_update_cache` 另有锁。
 - 前端打开后若缓存缺失或超过 10 分钟自动静默检查一次；手动按钮始终可触发。
 
 ### 7.4 安全边界
 
-- 只发 GET 到固定 GitHub API，无用户输入 URL，无 SSRF。
-- 不使用 GitHub token；未登录限流 60 次/小时，靠缓存与最小间隔控制。
+- 只访问固定 GitHub Releases 页面和资产 URL，无用户输入 URL，无 SSRF。
+- 不调用 GitHub REST API，不使用 token，不受未登录 60 次/小时 API 限额影响。
 - 不调用 magpie 的更新接口或二进制；检查结果只用于展示和跳转 Release 页面。
 
 ## 8. 前端数据绑定
@@ -309,7 +309,7 @@ target/panel/server.py（Python 3 stdlib）
 | 读不到 `gateway.json` | 忽略该文件；用回环网关 + `/proc` 计算 |
 | `/proc` 不可读 | CPU/内存/线程为 `null`，前端显示 `—`；版本/服务仍可用 |
 | Bun 缺失 | 依赖显示“缺失”，不影响面板自身运行 |
-| GitHub API 限流/断网 | 保留旧缓存，`checked_at` 更新、`ok=false`、`error` 显示失败原因 |
+| GitHub 页面/资产请求失败 | 保留旧缓存，`checked_at` 更新、`ok=false`、`error` 显示失败原因 |
 | Python 3 缺失 | `cmd/main start` 失败，日志写入 `TRIM_TEMP_LOGFILE` 与 `panel.log` |
 | socket 绑定失败 | `server.py` 重试最多 10 次（约 11 秒），失败退出并写日志 |
 | 面板进程不健康 | `cmd/main start` 会重启面板；magpie 失败时清理已启动进程 |
@@ -321,7 +321,7 @@ target/panel/server.py（Python 3 stdlib）
 - 静态资源路径做 `resolve()` 越界检查。
 - API 除健康检查外强制 `X-Trim-Userid`；不设置 CORS。
 - 浏览器端 CSP 禁止外部脚本，数据用 `textContent` 渲染，外链仅允许 http/https。
-- 不执行任意命令：只读取文件、`/proc`、回环 HTTP 和固定 GitHub API。
+- 不执行任意命令：只读取文件、`/proc`、回环 HTTP 和固定 GitHub Releases 页面/资产。
 
 ## 11. 扩展规则
 

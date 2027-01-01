@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 PANEL_NAME = "magpie-panel"
-DEFAULT_PANEL_VERSION = "1.0.7"
+DEFAULT_PANEL_VERSION = "1.0.8"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -70,7 +70,7 @@ PANEL_PORT = os.environ.get("PANEL_PORT", "").strip()
 PANEL_CPU_SAMPLE_WAIT = _env_float("PANEL_CPU_SAMPLE_WAIT", 0.12, 0.0, 0.5)
 UPDATE_CACHE_TTL = _env_int("PANEL_UPDATE_CACHE_SECONDS", 600, 30, 86400)
 UPDATE_MIN_INTERVAL = _env_int("PANEL_UPDATE_MIN_INTERVAL", 5, 1, 3600)
-GITHUB_API = (os.environ.get("PANEL_GITHUB_API") or "https://api.github.com").rstrip("/")
+GITHUB_WEB = (os.environ.get("PANEL_GITHUB_BASE") or "https://github.com").rstrip("/")
 UPSTREAM_REPO = "yetone/magpie-releases"
 FPK_REPO = (os.environ.get("PANEL_FPK_REPO") or "FateLightX/magpie-fnos").strip()
 UPDATE_CACHE_FILE = PANEL_DATA_DIR / "update-cache.json"
@@ -928,28 +928,49 @@ def finalize_update(cache: Dict[str, Any], current: Dict[str, Optional[str]]) ->
     return result
 
 
-def github_get(url: str) -> Any:
+def github_latest_tag(repo: str) -> Optional[str]:
     request = urllib.request.Request(
-        url,
+        f"{GITHUB_WEB}/{repo}/releases/latest",
         headers={
-            "Accept": "application/vnd.github+json",
+            "Accept": "text/html",
             "User-Agent": f"magpie-panel/{PANEL_VERSION}",
         },
         method="GET",
     )
     try:
         with urllib.request.urlopen(request, timeout=8) as response:
-            raw = response.read(2_000_000)
-            if getattr(response, "status", 200) != 200:
-                raise RuntimeError(f"HTTP {getattr(response, 'status', '?')}")
+            final_url = response.geturl()
+            response.read(64)
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"GitHub HTTP {exc.code}") from exc
+        code = exc.code
+        exc.close()
+        raise RuntimeError(f"发布仓库 HTTP {code}") from exc
     except (OSError, urllib.error.URLError) as exc:
         raise RuntimeError(f"网络错误: {getattr(exc, 'reason', exc)}") from exc
+    match = re.search(r"/releases/tag/([^/?#]+)", final_url)
+    if not match:
+        raise RuntimeError("GitHub 未返回 Release tag")
+    return match.group(1)
+
+
+def github_asset_exists(url: str) -> bool:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": f"magpie-panel/{PANEL_VERSION}"},
+        method="HEAD",
+    )
     try:
-        return json.loads(raw.decode("utf-8", errors="replace"))
-    except ValueError as exc:
-        raise RuntimeError("GitHub 返回非 JSON") from exc
+        with urllib.request.urlopen(request, timeout=8) as response:
+            response.read(1)
+            return getattr(response, "status", 200) == 200
+    except urllib.error.HTTPError as exc:
+        code = exc.code
+        exc.close()
+        if code in {404, 410}:
+            return False
+        raise RuntimeError(f"发布资产 HTTP {code}") from exc
+    except (OSError, urllib.error.URLError) as exc:
+        raise RuntimeError(f"发布资产网络错误: {getattr(exc, 'reason', exc)}") from exc
 
 
 def _release_tag(release: Any) -> Optional[str]:
@@ -1016,74 +1037,59 @@ def _fetch_update_data(current: Dict[str, Optional[str]]) -> Dict[str, Any]:
     data["checked_at"] = format_iso(now)
     data["checked_at_epoch"] = time.time()
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        panel_future = pool.submit(github_get, f"{GITHUB_API}/repos/{FPK_REPO}/releases?per_page=10")
-        upstream_future = pool.submit(github_get, f"{GITHUB_API}/repos/{UPSTREAM_REPO}/releases/latest")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        panel_future = pool.submit(github_latest_tag, FPK_REPO)
+        upstream_future = pool.submit(github_latest_tag, UPSTREAM_REPO)
         errors: List[str] = []
         try:
-            panel_releases = panel_future.result()
+            fnos_tag = panel_future.result()
         except Exception as exc:
-            panel_releases = None
+            fnos_tag = None
             errors.append(f"发布仓库: {exc}")
         try:
-            upstream_release = upstream_future.result()
+            upstream_tag = upstream_future.result()
         except Exception as exc:
-            upstream_release = None
+            upstream_tag = None
             errors.append(f"上游仓库: {exc}")
 
-    if isinstance(upstream_release, dict):
-        latest_upstream = _strip_v(_release_tag(upstream_release))
+    if upstream_tag:
         data["upstream"] = {
-            "latest": latest_upstream,
-            "release_url": upstream_release.get("html_url") or (
-                f"https://github.com/{UPSTREAM_REPO}/releases/latest"
-            ),
-            "published_at": upstream_release.get("published_at"),
+            "latest": _strip_v(upstream_tag),
+            "release_url": f"https://github.com/{UPSTREAM_REPO}/releases/tag/{upstream_tag}",
+            "published_at": None,
         }
 
-    def stable_releases(items: Any) -> List[Dict[str, Any]]:
-        if not isinstance(items, list):
-            return []
-        return [
-            release for release in items
-            if isinstance(release, dict) and not release.get("draft") and not release.get("prerelease")
-        ]
-
-    # The panel is bundled inside the magpie fpk, so the fnOS app package and
-    # panel component share the same release assets. Legacy panel-only
-    # releases (magpie-dashboard-*.fpk) are ignored here.
-    best_main: Optional[Tuple[Tuple[int, ...], str, Dict[str, Any], Dict[str, Any]]] = None
-    for release in stable_releases(panel_releases):
-        asset = _find_asset(release, lambda name: _is_main_package_asset(name, arch_key))
-        if not asset:
-            continue
-        asset_name = str(asset.get("name") or "")
-        asset_version = _main_asset_version(asset_name)
-        if not asset_version:
-            continue
-        parsed = parse_version(asset_version)
-        if parsed is None:
-            continue
-        published = str(release.get("published_at") or "")
-        candidate = (parsed, published, release, asset)
-        if best_main is None or candidate[:2] > best_main[:2]:
-            best_main = candidate
-    if best_main is not None:
-        _, _, release, asset = best_main
-        version = _main_asset_version(str(asset.get("name") or ""))
-        data["fnos"] = {
-            "latest": version,
-            "repo": FPK_REPO,
-            "release_url": release.get("html_url") or f"https://github.com/{FPK_REPO}/releases/latest",
-            "published_at": release.get("published_at"),
-            "asset_url": asset.get("browser_download_url"),
-        }
-        data["panel"] = {
-            "latest": version,
-            "repo": FPK_REPO,
-            "release_url": data["fnos"]["release_url"],
-            "asset_url": asset.get("browser_download_url"),
-        }
+    if fnos_tag:
+        version = _strip_v(fnos_tag)
+        artifact_arch = "arm64" if arch_key == "arm" else "x86"
+        asset_name = f"magpie-{version}-fnos-{artifact_arch}.fpk"
+        asset_url = (
+            f"https://github.com/{FPK_REPO}/releases/download/{fnos_tag}/"
+            f"{asset_name}"
+        )
+        asset_check_url = (
+            f"{GITHUB_WEB}/{FPK_REPO}/releases/download/{fnos_tag}/{asset_name}"
+        )
+        try:
+            asset_exists = github_asset_exists(asset_check_url)
+        except Exception as exc:
+            asset_exists = False
+            errors.append(f"发布资产: {exc}")
+        if asset_exists:
+            release_url = f"https://github.com/{FPK_REPO}/releases/tag/{fnos_tag}"
+            data["fnos"] = {
+                "latest": version,
+                "repo": FPK_REPO,
+                "release_url": release_url,
+                "published_at": None,
+                "asset_url": asset_url,
+            }
+            data["panel"] = {
+                "latest": version,
+                "repo": FPK_REPO,
+                "release_url": release_url,
+                "asset_url": asset_url,
+            }
 
     if errors:
         data["ok"] = False

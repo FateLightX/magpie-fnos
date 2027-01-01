@@ -51,7 +51,7 @@ dist/SHA256SUMS
 ## 安装与升级
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.7-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.8-fnos-x86.fpk
 ```
 
 安装后桌面仍只有一个「magpie」图标，点击打开内置面板 `/app/magpie/panel/`。面板的「打开 Web 界面」使用 `/app/magpie/`，实际由 `web.sock` 代理到 3430。它会覆盖升级原 `magpie` 应用，不新增 `magpie-dashboard` 应用。
@@ -83,7 +83,7 @@ appcenter-cli install-fpk magpie-1.0.7-fnos-x86.fpk
 
 ## 更新检查说明
 
-- 更新检查只请求 GitHub API 并缓存结果，不执行 `magpie update` 或 `/api/update/install`，不会触发上游自更新。
+- 更新检查只请求 GitHub Releases 页面/资产 HEAD 并缓存结果，不调用 REST API，不执行 `magpie update` 或 `/api/update/install`，不会触发上游自更新。
 - 主包只接受 `magpie-<version>-fnos-{x86,arm64}.fpk` 资产；旧 `magpie-dashboard-*.fpk` 不会被当成当前应用包。
 - 上游有新版本时提示“需重新打包 fpk”；fnOS 应用包升级应通过应用中心/新的 fpk 完成。
 - 壳包版本与上游运行版本分开显示；运行版本以自动下载的最新上游二进制为准。

@@ -21,7 +21,7 @@
 {
   "ok": true,
   "name": "magpie-panel",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "gateway_prefix": "/app/magpie/panel"
 }
 ```
@@ -36,7 +36,7 @@
   "status": {
     "panel": {
       "name": "magpie-panel",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "gateway_prefix": "/app/magpie/panel"
     },
     "magpie": {
@@ -44,7 +44,7 @@
       "health": "healthy",
       "pid": 12842,
       "version": "0.1.4405",
-      "package_version": "1.0.7",
+      "package_version": "1.0.8",
       "serves": "web",
       "models": 3,
       "started_at": "2026-12-24T06:12:00Z",
@@ -115,21 +115,21 @@
         "published_at": "2026-12-27T20:25:25Z"
       },
       "fnos": {
-        "current": "1.0.7",
-        "latest": "1.0.7",
+        "current": "1.0.8",
+        "latest": "1.0.8",
         "repo": "FateLightX/magpie-fnos",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.7",
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.8",
         "published_at": "2026-12-27T21:50:00Z",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.7/magpie-1.0.7-fnos-x86.fpk"
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.8/magpie-1.0.8-fnos-x86.fpk"
       },
       "panel": {
-        "current": "1.0.7",
-        "latest": "1.0.7",
+        "current": "1.0.8",
+        "latest": "1.0.8",
         "repo": "FateLightX/magpie-fnos",
         "has_update": false,
-        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.7",
-        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.7/magpie-1.0.7-fnos-x86.fpk"
+        "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.8",
+        "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.8/magpie-1.0.8-fnos-x86.fpk"
       }
     }
   }
@@ -171,7 +171,7 @@
 
 ### `POST /api/check-update`
 
-需要 `X-Trim-Userid`。请求体可为空或 `{}`，最大 16 KiB；服务端只发只读 GitHub GET 请求。
+需要 `X-Trim-Userid`。请求体可为空或 `{}`，最大 16 KiB；服务端只访问 GitHub Releases 页面重定向和资产 HEAD，不调用 REST API。
 
 ```json
 {
@@ -189,21 +189,21 @@
       "published_at": "2026-12-27T20:25:25Z"
     },
     "fnos": {
-      "current": "1.0.7",
-      "latest": "1.0.7",
+      "current": "1.0.8",
+      "latest": "1.0.8",
       "repo": "FateLightX/magpie-fnos",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.7",
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.8",
       "published_at": "2026-12-27T21:50:00Z",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.7/magpie-1.0.7-fnos-x86.fpk"
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.8/magpie-1.0.8-fnos-x86.fpk"
     },
     "panel": {
-      "current": "1.0.7",
-      "latest": "1.0.7",
+      "current": "1.0.8",
+      "latest": "1.0.8",
       "repo": "FateLightX/magpie-fnos",
       "has_update": false,
-      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.7",
-      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.7/magpie-1.0.7-fnos-x86.fpk"
+      "release_url": "https://github.com/FateLightX/magpie-fnos/releases/tag/v1.0.8",
+      "asset_url": "https://github.com/FateLightX/magpie-fnos/releases/download/v1.0.8/magpie-1.0.8-fnos-x86.fpk"
     }
   }
 }
@@ -216,7 +216,7 @@
 | `checked_at` | ISO-8601 UTC \| null | 本次检查时间 |
 | `checked_at_epoch` | number \| null | 缓存 TTL 用时间戳 |
 | `ok` | boolean \| null | 所有请求成功为 `true`；失败为 `false`；未检查为 `null` |
-| `error` | string \| null | 失败原因，如 `发布仓库: GitHub HTTP 403；上游仓库: 网络错误: ...` |
+| `error` | string \| null | 失败原因，如 `发布仓库: 发布仓库 HTTP 404；上游仓库: 网络错误: ...` |
 | `*.current` | string \| null | 当前运行版本 / 包版本 / 面板版本 |
 | `*.latest` | string \| null | GitHub 最新版本（去 `v`）；无则 `null` |
 | `*.repo` | string | 当前更新仓库；`fnos`/`panel` 固定为 `FateLightX/magpie-fnos` |

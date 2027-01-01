@@ -12,7 +12,7 @@
 
 上游二进制：`https://github.com/yetone/magpie-releases`
 
-当前版本：`1.0.7`（tag `v1.0.7`）
+当前版本：`1.0.8`（tag `v1.0.8`）
 
 ## 单应用模型
 
@@ -67,7 +67,7 @@ panel/app/server.py（Python 3 stdlib）
         ├─ /proc/<pid>/stat|status          CPU、RSS、线程、启动时间
         ├─ /var/apps/magpie/target/magpie   cmd/main 启动时自动下载最新上游二进制，ELF 架构/静态链接、--version 回退
         ├─ /var/apps/bunjs/target/bin/bun   Bun 路径/版本
-        └─ GitHub Releases API              上游内核 / fnOS 应用包最新版本
+        └─ GitHub Releases 页面重定向         上游内核 / fnOS 应用包最新版本（不用 REST API）
 ```
 
 ## 关键数据来源
@@ -75,7 +75,7 @@ panel/app/server.py（Python 3 stdlib）
 | 字段 | 来源 | 说明 |
 |------|------|------|
 | 运行版本 | 网关 `GET /` `.version`，回退 `gateway.json` / `magpie --version` | 不把 manifest 当运行版本 |
-| 应用包版本 | `/var/apps/magpie/manifest` `version` | 当前为 `1.0.7`（壳包版本），运行版本以自动下载的上游二进制为准 |
+| 应用包版本 | `/var/apps/magpie/manifest` `version` | 当前为 `1.0.8`（壳包版本），运行版本以自动下载的上游二进制为准 |
 | PID / 模型数 / serves | 网关 `GET /`（回环请求返回 pid/serves） | 回退 `gateway.json` / `app.pid` / `/proc` 扫描 |
 | CPU | `/proc/<pid>/stat` 两次采样差值 | 单核百分比，首采 0.12s，之后 3s 轮询 |
 | 内存 | `/proc/<pid>/status` `VmRSS` + `/proc/meminfo` | RSS 字节与主机占比 |
@@ -83,7 +83,7 @@ panel/app/server.py（Python 3 stdlib）
 | 架构 | `uname -m` + ELF `e_machine` + `PT_INTERP` | 主机 / 二进制 / fpk 平台 / static |
 | 依赖 | manifest `install_dep_apps` + Bun 探测 | `bunjs`、Bun 版本/路径、二进制静态链接 |
 | 局域网地址 | `host_lan_ip()` + `gateway.json.addr` | `web.lan_url`、`gateway.lan_url`；Web 按钮和复制网关优先使用 |
-| 更新 | 发布仓库 `FateLightX/magpie-fnos` + `yetone/magpie-releases` | 只读，缓存 600s，不自动安装 |
+| 更新 | 发布仓库 `FateLightX/magpie-fnos` + `yetone/magpie-releases` | Releases 页面重定向 + 资产 HEAD，不用 REST API；缓存 600s |
 
 ## API 速览
 
@@ -96,7 +96,7 @@ panel/app/server.py（Python 3 stdlib）
 ## 版本与更新语义
 
 - `magpie.version`：实际运行内核版本（网关 / 二进制）。
-- `magpie.package_version`：fnOS 壳包 manifest 版本（当前 `1.0.7`）。
+- `magpie.package_version`：fnOS 壳包 manifest 版本（当前 `1.0.8`）。
 - `panel.version`：内嵌面板版本，跟随 fpk 版本。
 - 上游最新：`yetone/magpie-releases` 最新 Release。
 - fnOS 应用包最新：只从发布仓库 `FateLightX/magpie-fnos` 中含 `magpie-<ver>-fnos-{x86,arm64}.fpk` 主包资产的 Release 获取。
@@ -115,8 +115,8 @@ python3 -m unittest discover -s panel/tests -v
 
 # Linux/CI 构建 fpk
 bash packaging/build.sh
-# → dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk
-#   dist/fnos-arm64/magpie-1.0.7-fnos-arm64.fpk
+# → dist/fnos-x86/magpie-1.0.8-fnos-x86.fpk
+#   dist/fnos-arm64/magpie-1.0.8-fnos-arm64.fpk
 #   dist/SHA256SUMS
 ```
 

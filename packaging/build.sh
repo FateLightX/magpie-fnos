@@ -11,7 +11,7 @@ CACHE=${MAGPIE_CACHE:-${HOME}/.cache/magpie-fpk}
 DIST="${ROOT}/dist"
 FNPACK_VERSION=1.2.3
 PKG_VERSION=${PKG_VERSION:-$(tr -d '[:space:]' < "${SRC}/VERSION")}
-PKG_VERSION=${PKG_VERSION:-1.0.7}
+PKG_VERSION=${PKG_VERSION:-1.0.8}
 
 mkdir -p "${CACHE}" "${DIST}"
 

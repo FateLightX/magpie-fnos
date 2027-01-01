@@ -1,5 +1,5 @@
 appname=magpie
-version=1.0.7
+version=1.0.8
 display_name=magpie
 desc=开源的本地模型网关（MIT）与 fnOS 控制面板壳包。启动时自动查询并下载上游最新 magpie，校验 SHA-256 后原子替换；支持多账号轮换、分组路由与隐私脱敏，面板显示运行版本、CPU/内存占用、运行时间、架构、依赖，并提供快捷链接与更新检查。
 source=thirdparty

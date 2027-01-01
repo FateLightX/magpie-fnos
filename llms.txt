@@ -10,7 +10,7 @@
 - [docs/panel-architecture.md](docs/panel-architecture.md): 单包架构、生命周期、采集与安全
 - [docs/panel-api.md](docs/panel-api.md): `/api/health`、`/api/status`、`/api/check-update` 契约
 - [docs/panel-development.md](docs/panel-development.md): 本地开发、测试、fpk 构建与 Release 流程
-- [docs/releases/panel-v1.0.7.md](docs/releases/panel-v1.0.7.md): 当前版本 v1.0.7 发布说明（删除头部 fnOS 应用字样）
+- [docs/releases/panel-v1.0.8.md](docs/releases/panel-v1.0.8.md): 当前版本 v1.0.8 发布说明（删除头部 fnOS 图标与字样）
 - [panel/README.md](panel/README.md): 内置面板功能与运行说明
 - [preview/index.html](preview/index.html): 静态 UI 预览
 
