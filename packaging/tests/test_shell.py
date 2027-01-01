@@ -62,7 +62,7 @@ class PackagingTests(unittest.TestCase):
         version = (ROOT / "packaging" / "VERSION").read_text().strip()
         self.assertEqual(manifest["appname"], "magpie")
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "1.0.11")
+        self.assertEqual(version, "1.0.12")
         self.assertEqual(manifest["display_name"], "magpie")
         self.assertEqual(manifest["service_port"], "3430")
         self.assertEqual(manifest["desktop_applaunchname"], "magpie.panel")
@@ -127,14 +127,14 @@ class PackagingTests(unittest.TestCase):
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
-            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.11-fnos-x86.fpk"
-            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.11-fnos-arm64.fpk"
+            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.12-fnos-x86.fpk"
+            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.12-fnos-arm64.fpk"
             self.assertTrue(x86.is_file())
             self.assertTrue(arm.is_file())
 
             with tarfile.open(x86, "r:gz") as outer:
                 manifest = outer.extractfile("manifest").read().decode("utf-8")
-                self.assertIn("version=1.0.11", manifest)
+                self.assertIn("version=1.0.12", manifest)
                 self.assertIn("platform=x86", manifest)
                 names = outer.getnames()
                 self.assertIn("cmd/main", names)
@@ -247,7 +247,7 @@ class LifecycleTests(unittest.TestCase):
                     "TRIM_APPDEST": str(target),
                     "TRIM_PKGVAR": str(data),
                     "TRIM_SERVICE_PORT": str(port),
-                    "TRIM_APPVER": "1.0.11",
+                    "TRIM_APPVER": "1.0.12",
                     "TRIM_APPDEST_SOCK": str(sock_path),
                     "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
                     "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
@@ -273,7 +273,7 @@ class LifecycleTests(unittest.TestCase):
                 self.assertEqual(code, 200)
                 health = json.loads(body)
                 self.assertEqual(health["gateway_prefix"], "/app/magpie/panel")
-                self.assertEqual(health["version"], "1.0.11")
+                self.assertEqual(health["version"], "1.0.12")
 
                 probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 probe.settimeout(1)
@@ -302,6 +302,173 @@ class LifecycleTests(unittest.TestCase):
             self.assertEqual(status_after_stop.returncode, 0)
             status_after_stop = self._run_cmd(main_script, env, "status")
             self.assertEqual(status_after_stop.returncode, 3)
+
+    def test_existing_binary_starts_fast_while_update_waits(self):
+        asset_bytes = self._fake_magpie_script()
+        query_seen = threading.Event()
+
+        class SlowHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                pass
+
+            def do_GET(self):
+                query_seen.set()
+                time.sleep(2.5)
+                self.send_response(404)
+                self.end_headers()
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), SlowHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        with tempfile.TemporaryDirectory(prefix="magpie-fast-start-") as tmp:
+            root = Path(tmp)
+            target = root / "target"
+            data = root / "data"
+            target.mkdir()
+            data.mkdir()
+            port = free_port()
+            sock_path = target / "app.sock"
+            panel_dir = target / "panel"
+            panel_dir.mkdir(parents=True)
+            shutil.copytree(ROOT / "panel" / "app" / "www", panel_dir / "www")
+            shutil.copy2(ROOT / "panel" / "app" / "server.py", panel_dir / "server.py")
+            (target / "magpie").write_bytes(asset_bytes)
+            (target / "magpie").chmod(0o755)
+            (data / "magpie.version").write_text("9.9.8\n", encoding="utf-8")
+
+            env = os.environ.copy()
+            env.update(
+                {
+                    "TRIM_APPNAME": "magpie",
+                    "TRIM_APPDEST": str(target),
+                    "TRIM_PKGVAR": str(data),
+                    "TRIM_SERVICE_PORT": str(port),
+                    "TRIM_APPVER": "1.0.12",
+                    "TRIM_APPDEST_SOCK": str(sock_path),
+                    "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
+                    "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
+                }
+            )
+            main_script = ROOT / "packaging" / "cmd" / "main"
+            try:
+                started = time.monotonic()
+                start = self._run_cmd(main_script, env, "start")
+                elapsed = time.monotonic() - started
+                self.assertEqual(start.returncode, 0, msg=start.stderr + start.stdout)
+                self.assertLess(elapsed, 1.5, msg=f"start took {elapsed:.2f}s")
+                status = self._run_cmd(main_script, env, "status")
+                self.assertEqual(status.returncode, 0, msg=status.stderr + status.stdout)
+                self.assertTrue(query_seen.wait(1.5))
+                lock = data / "bin" / "update.lock"
+                deadline = time.time() + 6
+                while lock.exists() and time.time() < deadline:
+                    time.sleep(0.05)
+                self.assertFalse(lock.exists(), msg="background update should finish")
+            finally:
+                self._run_cmd(main_script, env, "stop")
+                server.shutdown()
+                server.server_close()
+
+    def test_background_update_caches_and_next_start_activates(self):
+        new_bytes = self._fake_magpie_script()
+        old_bytes = new_bytes + b"# old\n"
+        sha = hashlib.sha256(new_bytes).hexdigest()
+
+        class RepoHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                pass
+
+            def do_GET(self):
+                path = urllib.parse.urlsplit(self.path).path
+                if path == "/releases/latest":
+                    self.send_response(302)
+                    self.send_header("Location", "/releases/tag/v9.9.9")
+                    self.end_headers()
+                    return
+                if path == "/releases/tag/v9.9.9":
+                    body = b"ok"
+                elif path == "/releases/download/v9.9.9/magpie-cli-linux-amd64":
+                    body = new_bytes
+                elif path == "/releases/download/v9.9.9/SHA256SUMS":
+                    body = f"{sha}  magpie-cli-linux-amd64\n".encode("utf-8")
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), RepoHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        with tempfile.TemporaryDirectory(prefix="magpie-bg-update-") as tmp:
+            root = Path(tmp)
+            target = root / "target"
+            data = root / "data"
+            target.mkdir()
+            data.mkdir()
+            port = free_port()
+            sock_path = target / "app.sock"
+            panel_dir = target / "panel"
+            panel_dir.mkdir(parents=True)
+            shutil.copytree(ROOT / "panel" / "app" / "www", panel_dir / "www")
+            shutil.copy2(ROOT / "panel" / "app" / "server.py", panel_dir / "server.py")
+            (target / "magpie").write_bytes(old_bytes)
+            (target / "magpie").chmod(0o755)
+            (data / "magpie.version").write_text("9.9.8\n", encoding="utf-8")
+
+            env = os.environ.copy()
+            env.update(
+                {
+                    "TRIM_APPNAME": "magpie",
+                    "TRIM_APPDEST": str(target),
+                    "TRIM_PKGVAR": str(data),
+                    "TRIM_SERVICE_PORT": str(port),
+                    "TRIM_APPVER": "1.0.12",
+                    "TRIM_APPDEST_SOCK": str(sock_path),
+                    "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
+                    "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
+                }
+            )
+            main_script = ROOT / "packaging" / "cmd" / "main"
+            pointer = data / "bin" / "magpie-cli-linux-amd64.version"
+            cached = data / "bin" / "magpie-cli-linux-amd64-9.9.9"
+            try:
+                start = self._run_cmd(main_script, env, "start")
+                self.assertEqual(start.returncode, 0, msg=start.stderr + start.stdout)
+                deadline = time.time() + 6
+                while time.time() < deadline:
+                    if (
+                        pointer.is_file()
+                        and pointer.read_text(encoding="utf-8").strip() == "9.9.9"
+                        and cached.is_file()
+                        and not (data / "bin" / "update.lock").exists()
+                    ):
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(cached.is_file(), msg="background download should be cached")
+                self.assertEqual((target / "magpie").read_bytes(), old_bytes)
+                self.assertFalse((data / "bin" / "update.lock").exists())
+                self._run_cmd(main_script, env, "stop")
+
+                (target / "magpie").unlink()
+                env["MAGPIE_UPDATE_OFF"] = "1"
+                again = self._run_cmd(main_script, env, "start")
+                self.assertEqual(again.returncode, 0, msg=again.stderr + again.stdout)
+                status = self._run_cmd(main_script, env, "status")
+                self.assertEqual(status.returncode, 0, msg=status.stderr + status.stdout)
+                self.assertEqual((target / "magpie").read_bytes(), new_bytes)
+                self.assertEqual(
+                    (data / "magpie.version").read_text(encoding="utf-8").strip(),
+                    "9.9.9",
+                )
+            finally:
+                self._run_cmd(main_script, env, "stop")
+                server.shutdown()
+                server.server_close()
 
 
 if __name__ == "__main__":

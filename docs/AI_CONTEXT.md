@@ -9,7 +9,7 @@
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
 - 上游 Release：`https://github.com/yetone/magpie-releases`
-- 当前版本：`1.0.11`（tag `v1.0.11`）
+- 当前版本：`1.0.12`（tag `v1.0.12`）
 
 ## 目录与运行契约
 
@@ -31,9 +31,11 @@
 1. `start`：
    - 若 magpie、3430 端口、面板进程与 `/api/health` 都正常，清理旧 web proxy 残留后直接成功。
    - 否则停止旧面板/magpie，清理旧 `web-proxy.pid` / `web.sock` / 旧 web proxy 进程；不清除 `target/panel/`。
-   - 调用 `update_magpie` 检查最新 tag，下载并校验 SHA-256；失败时若已有二进制则继续用旧版启动。
+   - 优先从 `${TRIM_PKGVAR}/bin/` 的版本化缓存激活 `${TRIM_APPDEST}/magpie`；已有可执行二进制则直接进入启动流程，不同步等待 GitHub。
+   - 没有二进制且无缓存时，才同步执行 `update_magpie`（查询超时默认 10 秒、单文件下载默认 90 秒）并激活。
    - 启动 `magpie web --addr 0.0.0.0:3430 --no-open`，保持 `HOME` / XDG 和 `MAGPIE_WEB_KEY`。
    - 启动面板 `target/panel/server.py`，监听 `app.sock`，`GATEWAY_PREFIX=/app/magpie/panel`。
+   - 二者就绪后才启动后台更新进程（单实例锁 `bin/update.lock`）：下载并校验新版本写入 `${TRIM_PKGVAR}/bin/` 缓存，下次 `start` 自动激活，不重启当前服务。
 2. `status`：magpie 进程存活、3430 可连接、面板进程存活且 `app.sock /api/health` 200 → 退出码 `0`，否则 `3`。
 3. `stop`：停止面板与 magpie，清理 `app.pid`、`panel.pid`、`app.sock` 和旧 web proxy 残留。
 

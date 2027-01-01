@@ -17,7 +17,7 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前版本：`1.0.11`（tag `v1.0.11`）
+- 当前版本：`1.0.12`（tag `v1.0.12`）
 
 ## 2. 不可破坏的约束
 
@@ -29,11 +29,12 @@
 2. **覆盖原 magpie 应用**
    - 保持 `appname=magpie`、`/var/apps/magpie`、`/var/apps/magpie/target`、`/var/apps/magpie/var` → `/vol1/@appdata/magpie`。
    - 桌面显示名仍为 `magpie`，图标使用原 magpie 图标。
-   - 版本递增（当前 `1.0.11`），保证覆盖已安装版本。
+   - 版本递增（当前 `1.0.12`），保证覆盖已安装版本。
 3. **生命周期与自动更新**
    - `packaging/cmd/main` 同时启动 magpie 本体（`magpie web --addr 0.0.0.0:3430 --no-open`）和面板（Python 3，`panel/server.py`，监听 `${TRIM_APPDEST}/app.sock`，前缀 `/app/magpie/panel`）。
-   - `start` 启动前查询 `MAGPIE_REPO`（默认 `https://github.com/yetone/magpie-releases`）的 `/releases/latest`，按架构下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验 SHA-256 后替换 `${TRIM_APPDEST}/magpie`。
-   - 已安装版本一致时跳过下载；网络或校验失败时保留旧二进制继续启动；没有可用二进制时启动失败并清理进程。
+   - `start` 优先激活 `${TRIM_PKGVAR}/bin/` 中已校验缓存并立即启动 magpie 与面板；已有 `${TRIM_APPDEST}/magpie` 时直接启动，不等待 GitHub 查询。
+   - 服务和面板就绪后才启动后台更新进程（`setsid`/`nohup`，单实例锁 `${TRIM_PKGVAR}/bin/update.lock`）：查询 `MAGPIE_REPO`（默认 `https://github.com/yetone/magpie-releases`）的 `/releases/latest`，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验 SHA-256 后写入版本化缓存，下次 `start` 自动激活。
+   - 首次安装且没有二进制/缓存时才同步下载并激活；超时默认查询 10 秒、单文件下载 90 秒（`MAGPIE_QUERY_MAX_TIME` / `MAGPIE_DOWNLOAD_MAX_TIME` 可覆盖）；失败保留旧二进制或启动失败并清理进程。
    - `MAGPIE_UPDATE_OFF=1` 可跳过自动更新；`MAGPIE_REPO` 可覆盖仓库地址。
    - `status` 检查 magpie 进程、3430 端口、面板进程和 `/api/health`；`stop` 停止面板与 magpie，并清理 `app.pid`、`panel.pid`、`app.sock`。
    - 启动时清理旧版遗留的 `web-proxy.pid`、`web.sock` 和旧 web proxy 进程；不要删除 `target/panel/`。
@@ -52,12 +53,12 @@
 | `packaging/VERSION` | 当前壳包版本单一来源 |
 | `packaging/manifest` | 应用元数据、3430、`magpie.panel`、bunjs、`micro_app` |
 | `packaging/app/ui/config` | 唯一 fnOS 桌面入口 `magpie.panel` → `/app/magpie/panel/`（`app.sock`） |
-| `packaging/cmd/main` | magpie 本体生命周期、启动时自动更新、内嵌面板与旧 web proxy 清理 |
+| `packaging/cmd/main` | magpie 本体生命周期、快速启动、后台更新与二进制缓存、内嵌面板、旧 web proxy 清理 |
 | `packaging/build.sh` | Linux 下双架构壳包构建，嵌入面板、不下载/嵌入 magpie 二进制 |
 | `panel/app/server.py` | Python 3 标准库面板后端：静态页、状态采集、更新检查、鉴权 |
 | `panel/app/www/` | 面板静态资源 |
 | `panel/tests/test_server.py` | 面板健康检查、鉴权、前缀与静态资源测试 |
-| `packaging/tests/test_shell.py` | 壳包元数据、包内容、自动下载、内嵌面板与旧 web proxy 清理测试 |
+| `packaging/tests/test_shell.py` | 壳包元数据、包内容、快速启动、后台更新缓存、首次下载、内嵌面板与旧 web proxy 清理测试 |
 
 ## 4. 常用命令
 
@@ -74,8 +75,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s panel/tests -v
 bash packaging/build.sh
 
 # 解包检查
-tar -xOzf dist/fnos-x86/magpie-1.0.11-fnos-x86.fpk manifest
-tar -tzf dist/fnos-x86/magpie-1.0.11-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.12-fnos-x86.fpk manifest
+tar -tzf dist/fnos-x86/magpie-1.0.12-fnos-x86.fpk
 ```
 
 ## 5. 发布流程

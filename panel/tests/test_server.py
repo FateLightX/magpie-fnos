@@ -68,14 +68,14 @@ class PanelServerTests(unittest.TestCase):
                 "PANEL_ALLOW_NO_AUTH": "0",
                 "PANEL_DATA_DIR": str(self.tmp / "data"),
                 "PANEL_PORT": "",
-                "PANEL_VERSION": "1.0.11",
+                "PANEL_VERSION": "1.0.12",
                 "GATEWAY_PREFIX": "/app/magpie/panel",
                 "WWW_DIR": str(APP_DIR / "www"),
                 "SOCKET_PATH": str(self.sock_path),
                 "TRIM_APPDEST": "",
                 "TRIM_PKGVAR": "",
                 "TRIM_APPNAME": "",
-                "TRIM_APPVER": "1.0.11",
+                "TRIM_APPVER": "1.0.12",
             }
         )
         importlib.reload(srv)
@@ -113,7 +113,7 @@ class PanelServerTests(unittest.TestCase):
         health = json.loads(body)
         self.assertTrue(health["ok"])
         self.assertEqual(health["name"], "magpie-panel")
-        self.assertEqual(health["version"], "1.0.11")
+        self.assertEqual(health["version"], "1.0.12")
         self.assertEqual(health["gateway_prefix"], "/app/magpie/panel")
 
         status, _, _ = unix_request(self.sock_path, "GET", "/api/status")

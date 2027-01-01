@@ -20,6 +20,11 @@ SOCKET_PATH="${TRIM_APPDEST_SOCK:-${APP_DIR}/app.sock}"
 PORT="${TRIM_SERVICE_PORT:-3430}"
 GATEWAY_PREFIX="/app/${APP_NAME}/panel"
 MAGPIE_REPO="${MAGPIE_REPO:-https://github.com/yetone/magpie-releases}"
+UPDATE_LOG="${DATA_DIR}/update.log"
+CACHE_DIR="${DATA_DIR}/bin"
+UPDATE_LOCK_DIR="${CACHE_DIR}/update.lock"
+MAGPIE_QUERY_MAX_TIME="${MAGPIE_QUERY_MAX_TIME:-10}"
+MAGPIE_DOWNLOAD_MAX_TIME="${MAGPIE_DOWNLOAD_MAX_TIME:-90}"
 
 read_manifest_version() {
     local manifest="${CMD_DIR}/../manifest"
@@ -54,7 +59,7 @@ read_manifest_platform() {
 }
 
 magpie_release_tag() {
-    curl -sSL --retry 3 --retry-delay 2 --connect-timeout 10 --max-time 20 \
+    curl -sSL --retry 1 --retry-delay 1 --connect-timeout 5 --max-time "${MAGPIE_QUERY_MAX_TIME}" \
         -o /dev/null -w '%{url_effective}' \
         "${MAGPIE_REPO}/releases/latest" 2>/dev/null |
         sed -n 's#.*/releases/tag/v##p' | head -n 1
@@ -72,9 +77,44 @@ sha256_file() {
 download_file() {
     local url=$1 out=$2
     rm -f "${out}.part"
-    curl -fL --retry 5 --retry-delay 3 --connect-timeout 10 --max-time 180 \
+    curl -fsSL --retry 1 --retry-delay 2 --connect-timeout 10 --max-time "${MAGPIE_DOWNLOAD_MAX_TIME}" \
         -o "${out}.part" "${url}" || return 1
     mv -f "${out}.part" "${out}"
+}
+
+cache_pointer_file() {
+    local arch
+    arch="$(magpie_arch)"
+    printf '%s/magpie-cli-linux-%s.version\n' "${CACHE_DIR}" "${arch}"
+}
+
+cached_binary_path() {
+    local arch=$1 version=$2
+    printf '%s/magpie-cli-linux-%s-%s\n' "${CACHE_DIR}" "${arch}" "${version}"
+}
+
+activate_cached_binary() {
+    local arch version ptr cache tmp
+    arch="$(magpie_arch)"
+    ptr="$(cache_pointer_file)"
+    [ -f "${ptr}" ] || return 1
+    version="$(head -n 1 "${ptr}" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "${version}" ] || return 1
+    cache="$(cached_binary_path "${arch}" "${version}")"
+    [ -x "${cache}" ] || return 1
+    if [ -x "${BIN}" ] && [ -f "${DATA_DIR}/magpie.version" ] &&
+        [ "$(head -n 1 "${DATA_DIR}/magpie.version" 2>/dev/null | tr -d '[:space:]')" = "${version}" ]; then
+        return 0
+    fi
+    mkdir -p "$(dirname "${BIN}")"
+    tmp="${BIN}.tmp.$$"
+    if cp -f "${cache}" "${tmp}" 2>/dev/null && chmod 0755 "${tmp}" 2>/dev/null && mv -f "${tmp}" "${BIN}" 2>/dev/null; then
+        printf '%s\n' "${version}" > "${DATA_DIR}/magpie.version"
+        log_msg "activated cached magpie ${version} (${arch})"
+        return 0
+    fi
+    rm -f "${tmp}" 2>/dev/null || true
+    return 1
 }
 
 update_magpie() {
@@ -82,7 +122,7 @@ update_magpie() {
         log_msg "magpie auto-update skipped (MAGPIE_UPDATE_OFF=1)"
         return 0
     fi
-    local tag version arch asset tmp sha_file expected actual
+    local tag version arch cache ptr tmp sha_file expected actual
     tag="$(magpie_release_tag)"
     if [ -z "${tag}" ]; then
         log_msg "magpie latest version query failed; keeping existing binary"
@@ -90,17 +130,23 @@ update_magpie() {
     fi
     version="${tag#v}"
     arch="$(magpie_arch)"
-    asset="magpie-cli-linux-${arch}"
+    cache="$(cached_binary_path "${arch}" "${version}")"
+    ptr="$(cache_pointer_file)"
+    if [ -x "${cache}" ] && [ -f "${ptr}" ] &&
+        [ "$(head -n 1 "${ptr}" 2>/dev/null | tr -d '[:space:]')" = "${version}" ]; then
+        log_msg "magpie ${version} is already cached"
+        return 0
+    fi
     if [ -x "${BIN}" ] && [ -f "${DATA_DIR}/magpie.version" ] &&
-        [ "$(cat "${DATA_DIR}/magpie.version" 2>/dev/null | tr -d '[:space:]')" = "${version}" ]; then
+        [ "$(head -n 1 "${DATA_DIR}/magpie.version" 2>/dev/null | tr -d '[:space:]')" = "${version}" ]; then
         log_msg "magpie ${version} is already installed"
         return 0
     fi
-    mkdir -p "${DATA_DIR}/bin"
-    tmp="${DATA_DIR}/bin/${asset}.${version}.download"
-    sha_file="${DATA_DIR}/bin/SHA256SUMS.${version}"
-    log_msg "downloading magpie ${version} ${asset} from ${MAGPIE_REPO}"
-    if ! download_file "${MAGPIE_REPO}/releases/download/v${version}/${asset}" "${tmp}"; then
+    mkdir -p "${CACHE_DIR}"
+    tmp="${cache}.download"
+    sha_file="${CACHE_DIR}/SHA256SUMS.${version}"
+    log_msg "downloading magpie ${version} magpie-cli-linux-${arch} from ${MAGPIE_REPO}"
+    if ! download_file "${MAGPIE_REPO}/releases/download/v${version}/magpie-cli-linux-${arch}" "${tmp}"; then
         log_msg "magpie ${version} download failed; keeping existing binary"
         return 1
     fi
@@ -109,7 +155,7 @@ update_magpie() {
         rm -f "${tmp}"
         return 1
     fi
-    expected="$(awk -v asset="${asset}" '$2 == asset {print $1}' "${sha_file}" 2>/dev/null)"
+    expected="$(awk -v asset="magpie-cli-linux-${arch}" '$2 == asset {print $1}' "${sha_file}" 2>/dev/null)"
     actual="$(sha256_file "${tmp}")"
     if [ -z "${expected}" ] || [ "${expected}" != "${actual}" ]; then
         log_msg "magpie ${version} checksum mismatch; keeping existing binary"
@@ -117,15 +163,51 @@ update_magpie() {
         return 1
     fi
     chmod 0755 "${tmp}"
-    cp -f "${tmp}" "${BIN}"
+    mv -f "${tmp}" "${cache}"
     rm -f "${tmp}" "${sha_file}"
-    printf '%s\n' "${version}" > "${DATA_DIR}/magpie.version"
-    log_msg "installed magpie ${version} (${asset})"
+    printf '%s\n' "${version}" > "${ptr}"
+    log_msg "downloaded magpie ${version} (magpie-cli-linux-${arch})"
+    return 0
+}
+
+background_update_worker() {
+    local pid
+    mkdir -p "${CACHE_DIR}" 2>/dev/null || return 1
+    if ! mkdir "${UPDATE_LOCK_DIR}" 2>/dev/null; then
+        pid="$(read_pid_file "${UPDATE_LOCK_DIR}/pid" 2>/dev/null || true)"
+        if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then
+            return 0
+        fi
+        rm -rf "${UPDATE_LOCK_DIR}" 2>/dev/null || true
+        mkdir "${UPDATE_LOCK_DIR}" 2>/dev/null || return 0
+    fi
+    echo $$ > "${UPDATE_LOCK_DIR}/pid"
+    trap 'rm -rf "${UPDATE_LOCK_DIR}"' EXIT
+    update_magpie
+    return $?
+}
+
+start_background_update() {
+    [ "${MAGPIE_UPDATE_OFF:-}" = "1" ] && return 0
+    local script="${CMD_DIR}/$(basename "${BASH_SOURCE[0]}")" cmd
+    if command -v setsid >/dev/null 2>&1; then
+        cmd=(setsid bash "${script}" __update)
+    elif command -v nohup >/dev/null 2>&1; then
+        cmd=(nohup bash "${script}" __update)
+    else
+        cmd=(bash "${script}" __update)
+    fi
+    env MAGPIE_REPO="${MAGPIE_REPO}" \
+        MAGPIE_UPDATE_OFF="${MAGPIE_UPDATE_OFF:-}" \
+        MAGPIE_QUERY_MAX_TIME="${MAGPIE_QUERY_MAX_TIME}" \
+        MAGPIE_DOWNLOAD_MAX_TIME="${MAGPIE_DOWNLOAD_MAX_TIME}" \
+        "${cmd[@]}" >> "${UPDATE_LOG}" 2>&1 < /dev/null &
+    disown 2>/dev/null || true
     return 0
 }
 
 PANEL_VERSION="${TRIM_APPVER:-$(read_manifest_version)}"
-[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.11"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.12"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
 
@@ -238,7 +320,7 @@ import socket
 import sys
 
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-sock.settimeout(2)
+sock.settimeout(1)
 try:
     sock.connect(sys.argv[1])
     sock.sendall(b"GET /api/health HTTP/1.0\r\nHost: localhost\r\n\r\n")
@@ -259,7 +341,7 @@ import socket
 import sys
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-sock.settimeout(0.5)
+sock.settimeout(0.3)
 try:
     sock.connect(("127.0.0.1", int(sys.argv[1])))
     sys.exit(0)
@@ -323,16 +405,16 @@ start_magpie() {
         exec "${BIN}" web --addr "0.0.0.0:${PORT}" --no-open
     ) >> "${LOG_FILE}" 2>&1 &
     echo $! > "${PID_FILE}"
-    sleep 1
+    sleep 0.2
     if ! magpie_running; then
         return 1
     fi
     local count=0
-    while [ "${count}" -lt 10 ]; do
+    while [ "${count}" -lt 20 ]; do
         if magpie_running && port_check; then
             return 0
         fi
-        sleep 1
+        sleep 0.2
         count=$((count + 1))
     done
     return 1
@@ -377,12 +459,12 @@ start_panel() {
     ) >> "${PANEL_LOG}" 2>&1 &
     echo $! > "${PANEL_PID}"
     local count=0
-    while [ "${count}" -lt 12 ]; do
+    while [ "${count}" -lt 40 ]; do
         if health_check; then
             panel_log "panel started (pid $(cat "${PANEL_PID}" 2>/dev/null))"
             return 0
         fi
-        sleep 1
+        sleep 0.2
         count=$((count + 1))
     done
     return 1
@@ -447,12 +529,12 @@ start_app() {
     fi
     cleanup_legacy_web_proxy
     rm -f "${PID_FILE}" "${PANEL_PID}" "${SOCKET_PATH}" 2>/dev/null || true
-    if ! update_magpie; then
-        if [ ! -x "${BIN}" ]; then
+    activate_cached_binary || true
+    if [ ! -x "${BIN}" ]; then
+        if ! update_magpie || ! activate_cached_binary; then
             fail_start "magpie 自动更新失败且无可用二进制，请检查网络或日志 ${LOG_FILE}"
             return 1
         fi
-        log_msg "warning: magpie auto-update failed, continuing with existing binary"
     fi
     if ! start_magpie; then
         fail_start "magpie 启动失败，请查看日志 ${LOG_FILE}"
@@ -465,6 +547,7 @@ start_app() {
         stop_magpie
         return 1
     fi
+    start_background_update
     return 0
 }
 
@@ -475,6 +558,10 @@ stop_app() {
 }
 
 case "${1:-}" in
+    __update)
+        background_update_worker
+        exit $?
+        ;;
     start)
         start_app
         exit $?

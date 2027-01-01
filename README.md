@@ -5,15 +5,16 @@
 - 上游项目：https://github.com/yetone/magpie
 - 上游开发者：yetone
 - 发布仓库：https://github.com/FateLightX/magpie-fnos
-- 当前版本：`1.0.11`
+- 当前版本：`1.0.12`
 
 ## 特点
 
 - **fnOS 内嵌面板**：桌面点击「magpie」图标，经 fnOS 统一网关 `app.sock` 打开控制面板（`/app/magpie/panel/`）。
 - **3430 端口直连**：magpie Web 继续监听 `0.0.0.0:3430`，可通过 `http://<NAS 地址>:3430/` 直接访问。
 - **无隐藏 Web 网关**：不注册 `magpie.web`，不启动 `web.sock` 或 `web_proxy.py`。
-- **启动自动更新**：每次 `cmd/main start` 查询 `yetone/magpie-releases/releases/latest`，下载对应架构的 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验后替换 `${TRIM_APPDEST}/magpie`。
-- **失败可回退**：已安装同版本时跳过下载；网络或校验失败时保留旧二进制继续启动（首次安装且无旧二进制时启动失败并写日志）。
+- **快速启动**：已有二进制时直接启动 magpie 与控制面板，不再同步等待 GitHub；启动成功后再由后台进程检查/下载更新。
+- **版本化缓存**：下载校验后的二进制缓存在 `${TRIM_PKGVAR}/bin/`；应用升级导致 `target/magpie` 缺失时，下次启动直接从缓存恢复。
+- **首次安装**：没有二进制/缓存时才同步下载，查询和下载有界超时（默认 10 秒 / 90 秒）；失败保留旧二进制或写日志后退出。
 - **旧代理清理**：启动或停止时清理旧版遗留的 `web-proxy.pid`、`web.sock` 和旧 web proxy 进程。
 
 ## 下载安装
@@ -22,13 +23,13 @@
 
 | 架构 | 文件 |
 |------|------|
-| x86_64 | `magpie-1.0.11-fnos-x86.fpk` |
-| ARM64 | `magpie-1.0.11-fnos-arm64.fpk` |
+| x86_64 | `magpie-1.0.12-fnos-x86.fpk` |
+| ARM64 | `magpie-1.0.12-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.11-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.12-fnos-x86.fpk
 # 或 ARM64
-appcenter-cli install-fpk magpie-1.0.11-fnos-arm64.fpk
+appcenter-cli install-fpk magpie-1.0.12-fnos-arm64.fpk
 ```
 
 覆盖升级原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，不新增第二个应用：
@@ -53,8 +54,8 @@ bash packaging/build.sh
 脚本只调用 `fnpack 1.2.3` 打包 `packaging/` 并嵌入 `panel/app/` 面板源码，**不下载、不打入 magpie 二进制**。输出：
 
 ```text
-dist/fnos-x86/magpie-1.0.11-fnos-x86.fpk
-dist/fnos-arm64/magpie-1.0.11-fnos-arm64.fpk
+dist/fnos-x86/magpie-1.0.12-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.12-fnos-arm64.fpk
 dist/SHA256SUMS
 ```
 
@@ -72,6 +73,8 @@ dist/SHA256SUMS
 |------|--------|------|
 | `MAGPIE_REPO` | `https://github.com/yetone/magpie-releases` | 上游 Release 仓库 |
 | `MAGPIE_UPDATE_OFF` | 未设置 | 设为 `1` 跳过启动自动更新，直接使用现有二进制 |
+| `MAGPIE_QUERY_MAX_TIME` | `10` | Release 查询单次最大秒数 |
+| `MAGPIE_DOWNLOAD_MAX_TIME` | `90` | 单个资产下载单次最大秒数 |
 
 ## 目录结构
 
@@ -82,7 +85,7 @@ packaging/
 ├── manifest              # appname=magpie、3430、bunjs、micro_app、magpie.panel
 ├── app/ui/config         # 唯一入口 magpie.panel → /app/magpie/panel/（app.sock）
 ├── app/ui/images/        # magpie 图标
-├── cmd/main              # 自动更新 magpie；管理 magpie、3430 端口与内嵌面板
+├── cmd/main              # 快速启动 magpie/面板；后台更新与缓存；管理 3430 端口与内嵌面板
 ├── config/               # privilege（run-as=package）、resource
 └── wizard/install        # 安装时收集网页访问密钥
 panel/
