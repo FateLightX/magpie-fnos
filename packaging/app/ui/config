@@ -1,29 +1,13 @@
 {
   ".url": {
-    "magpie.panel": {
+    "magpie.main": {
       "title": "magpie",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
-      "microApp": true,
-      "port": "",
-      "protocol": "",
-      "gatewaySocket": "app.sock",
-      "gatewayPrefix": "/app/magpie/panel",
-      "url": "/app/magpie/panel/",
+      "protocol": "http",
+      "port": "3430",
+      "url": "/",
       "allUsers": true
-    },
-    "magpie.web": {
-      "title": "magpie Web",
-      "icon": "images/icon_{0}.png",
-      "type": "iframe",
-      "microApp": true,
-      "port": "",
-      "protocol": "",
-      "gatewaySocket": "web.sock",
-      "gatewayPrefix": "/app/magpie",
-      "url": "/app/magpie/",
-      "allUsers": true,
-      "noDisplay": true
     }
   }
 }

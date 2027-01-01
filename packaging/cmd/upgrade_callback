@@ -2,4 +2,10 @@
 
 ### This script is called after the user upgrades the application.
 
+APP_DIR="${TRIM_APPDEST:-/var/apps/magpie/target}"
+DATA_DIR="${TRIM_PKGVAR:-/var/apps/magpie/var}"
+rm -f "${APP_DIR}/app.sock" "${APP_DIR}/web.sock" \
+    "${DATA_DIR}/panel.pid" "${DATA_DIR}/web-proxy.pid" 2>/dev/null || true
+rm -rf "${APP_DIR}/panel" 2>/dev/null || true
+
 exit 0

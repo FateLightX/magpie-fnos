@@ -1,28 +1,18 @@
 # magpie-fnos
 
-> 基于 `YUNXI-fi/magpie-fnos` 的单个 fnOS 壳包：`appname=magpie`，内置启动脚本与只读控制面板；启动时自动查询并下载上游最新 magpie（校验 SHA-256），可覆盖升级原 magpie 应用。开发前遵守 `AGENTS.md`。
+> `YUNXI-fi/magpie-fnos` 的 fnOS 纯壳包：`appname=magpie`，无面板、无 `/app/magpie` 网关入口，桌面 `magpie.main` 直达 `3430` 后台；启动时自动下载上游最新 magpie（校验 SHA-256）。开发前遵守 `AGENTS.md`。
 
 ## Core
 
-- [AGENTS.md](AGENTS.md): 单应用边界、硬约束、文件地图、命令与发布规则
+- [AGENTS.md](AGENTS.md): 硬约束、文件地图、测试与发布规则
 - [README.md](README.md): 仓库总览、安装、使用与构建
-- [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md): 一页式 AI 上下文与数据流
-- [docs/panel-architecture.md](docs/panel-architecture.md): 单包架构、生命周期、采集与安全
-- [docs/panel-api.md](docs/panel-api.md): `/api/health`、`/api/status`、`/api/check-update` 契约
-- [docs/panel-development.md](docs/panel-development.md): 本地开发、测试、fpk 构建与 Release 流程
-- [docs/releases/panel-v1.0.8.md](docs/releases/panel-v1.0.8.md): 当前版本 v1.0.8 发布说明（删除头部 fnOS 图标与字样）
-- [panel/README.md](panel/README.md): 内置面板功能与运行说明
-- [preview/index.html](preview/index.html): 静态 UI 预览
+- [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md): 一页式 AI 上下文
+- [docs/releases/v1.0.9.md](docs/releases/v1.0.9.md): 当前版本发布说明
 
 ## Key Source
 
-- [packaging/manifest](packaging/manifest): 应用元数据与 `appname=magpie`
-- [packaging/app/ui/config](packaging/app/ui/config): `magpie.panel` 面板入口与隐藏 `magpie.web` Web 入口
-- [packaging/cmd/main](packaging/cmd/main): magpie 与面板生命周期
-- [panel/app/web_proxy.py](panel/app/web_proxy.py): `/app/magpie` → 3430 原始 TCP 代理
-- [packaging/build.sh](packaging/build.sh): 双架构 fpk 构建
-- [panel/app/server.py](panel/app/server.py): 面板后端
-- [panel/app/www/app.js](panel/app/www/app.js): 前端数据绑定
-- [panel/app/www/index.html](panel/app/www/index.html): 面板页面结构
-- [panel/app/www/app.css](panel/app/www/app.css): 面板样式
-- [panel/tests/test_server.py](panel/tests/test_server.py): 自动化测试
+- [packaging/manifest](packaging/manifest): 应用元数据与 `magpie.main`
+- [packaging/app/ui/config](packaging/app/ui/config): 桌面入口 `http://<host>:3430/`
+- [packaging/cmd/main](packaging/cmd/main): 生命周期与启动时自动更新
+- [packaging/build.sh](packaging/build.sh): 双架构壳包构建
+- [packaging/tests/test_shell.py](packaging/tests/test_shell.py): 壳包测试

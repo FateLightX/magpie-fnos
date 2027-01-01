@@ -1,5 +1,5 @@
 #!/bin/bash
-# 构建 magpie 的 fnOS 原生壳包：只带启动脚本和控制面板，magpie 二进制在启动时自动下载最新上游版本。
+# 构建 magpie 的 fnOS 壳包：只带生命周期脚本，不包含面板或 magpie 二进制；启动时自动下载最新上游版本。
 # 用法：bash packaging/build.sh
 #   PKG_VERSION     应用包版本（默认读取 packaging/VERSION）
 set -euo pipefail
@@ -11,7 +11,7 @@ CACHE=${MAGPIE_CACHE:-${HOME}/.cache/magpie-fpk}
 DIST="${ROOT}/dist"
 FNPACK_VERSION=1.2.3
 PKG_VERSION=${PKG_VERSION:-$(tr -d '[:space:]' < "${SRC}/VERSION")}
-PKG_VERSION=${PKG_VERSION:-1.0.8}
+PKG_VERSION=${PKG_VERSION:-1.0.9}
 
 mkdir -p "${CACHE}" "${DIST}"
 
@@ -51,13 +51,7 @@ build_arch() {
     rm -rf "${work}"
     mkdir -p "${work}"
     cp -R "${SRC}/." "${work}/"
-    mkdir -p "${work}/app/panel"
-    cp "${ROOT}/panel/app/server.py" "${work}/app/panel/server.py"
-    cp "${ROOT}/panel/app/web_proxy.py" "${work}/app/panel/web_proxy.py"
-    cp -R "${ROOT}/panel/app/www" "${work}/app/panel/www"
-    find "${work}/app/panel" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
-    find "${work}/app/panel" -name '*.pyc' -delete 2>/dev/null || true
-    chmod +x "${work}/app/panel/server.py" "${work}/app/panel/web_proxy.py" "${work}"/cmd/*
+    chmod +x "${work}"/cmd/*
     sed -E \
         -e "s/^version[[:space:]]*=.*/version=${PKG_VERSION}/" \
         -e "s/^platform[[:space:]]*=.*/platform=${platform}/" \
