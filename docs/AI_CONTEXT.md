@@ -9,7 +9,7 @@
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
 - 上游 Release：`https://github.com/yetone/magpie-releases`
-- 当前版本：`1.0.9`（tag `v1.0.9`）
+- 当前版本：`1.0.10`（tag `v1.0.10`）
 
 ## 目录与运行契约
 

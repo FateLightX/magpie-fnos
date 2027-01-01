@@ -3,7 +3,6 @@ import json
 import os
 import shutil
 import socket
-import socketserver
 import subprocess
 import tarfile
 import tempfile
@@ -42,7 +41,7 @@ class PackagingTests(unittest.TestCase):
         version = (ROOT / "packaging" / "VERSION").read_text().strip()
         self.assertEqual(manifest["appname"], "magpie")
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "1.0.9")
+        self.assertEqual(version, "1.0.10")
         self.assertEqual(manifest["display_name"], "magpie")
         self.assertEqual(manifest["service_port"], "3430")
         self.assertEqual(manifest["desktop_applaunchname"], "magpie.main")
@@ -64,7 +63,9 @@ class PackagingTests(unittest.TestCase):
     def test_panel_source_is_removed_and_cmd_has_no_panel(self):
         self.assertFalse((ROOT / "panel").exists())
         self.assertFalse((ROOT / "preview").exists())
-        main_text = (ROOT / "packaging" / "cmd" / "main").read_text(encoding="utf-8")
+        main_path = ROOT / "packaging" / "cmd" / "main"
+        main_text = main_path.read_text(encoding="utf-8")
+        self.assertTrue(os.access(main_path, os.X_OK))
         self.assertNotIn("/app/magpie", main_text)
         self.assertNotIn("start_panel", main_text)
         self.assertNotIn("start_web_proxy", main_text)
@@ -96,14 +97,14 @@ class PackagingTests(unittest.TestCase):
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
-            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.9-fnos-x86.fpk"
-            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.9-fnos-arm64.fpk"
+            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.10-fnos-x86.fpk"
+            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.10-fnos-arm64.fpk"
             self.assertTrue(x86.is_file())
             self.assertTrue(arm.is_file())
 
             with tarfile.open(x86, "r:gz") as outer:
                 manifest = outer.extractfile("manifest").read().decode("utf-8")
-                self.assertIn("version=1.0.9", manifest)
+                self.assertIn("version=1.0.10", manifest)
                 self.assertIn("platform=x86", manifest)
                 self.assertNotIn("micro_app=", manifest)
                 names = outer.getnames()
@@ -191,7 +192,6 @@ class LifecycleTests(unittest.TestCase):
             data.mkdir()
             port = free_port()
 
-            # Simulate a running legacy panel and web proxy from an older version.
             legacy_panel_dir = target / "panel"
             legacy_panel_dir.mkdir(parents=True, exist_ok=True)
             legacy_panel = legacy_panel_dir / "server.py"
@@ -208,7 +208,7 @@ class LifecycleTests(unittest.TestCase):
                     "TRIM_APPDEST": str(target),
                     "TRIM_PKGVAR": str(data),
                     "TRIM_SERVICE_PORT": str(port),
-                    "TRIM_APPVER": "1.0.9",
+                    "TRIM_APPVER": "1.0.10",
                     "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
                     "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
                 }

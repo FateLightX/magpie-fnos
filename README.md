@@ -5,7 +5,7 @@
 - 上游项目：https://github.com/yetone/magpie
 - 上游开发者：yetone
 - 发布仓库：https://github.com/FateLightX/magpie-fnos
-- 当前版本：`1.0.9`
+- 当前版本：`1.0.10`
 
 ## 特点
 
@@ -21,13 +21,13 @@
 
 | 架构 | 文件 |
 |------|------|
-| x86_64 | `magpie-1.0.9-fnos-x86.fpk` |
-| ARM64 | `magpie-1.0.9-fnos-arm64.fpk` |
+| x86_64 | `magpie-1.0.10-fnos-x86.fpk` |
+| ARM64 | `magpie-1.0.10-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.9-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.10-fnos-x86.fpk
 # 或 ARM64
-appcenter-cli install-fpk magpie-1.0.9-fnos-arm64.fpk
+appcenter-cli install-fpk magpie-1.0.10-fnos-arm64.fpk
 ```
 
 覆盖升级原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，不新增第二个应用：
@@ -52,8 +52,8 @@ bash packaging/build.sh
 脚本只调用 `fnpack 1.2.3` 打包 `packaging/`，**不下载、不打入 magpie 二进制，也不复制任何面板文件**。输出：
 
 ```text
-dist/fnos-x86/magpie-1.0.9-fnos-x86.fpk
-dist/fnos-arm64/magpie-1.0.9-fnos-arm64.fpk
+dist/fnos-x86/magpie-1.0.10-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.10-fnos-arm64.fpk
 dist/SHA256SUMS
 ```
 

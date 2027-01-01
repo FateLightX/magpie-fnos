@@ -1,5 +1,5 @@
 appname=magpie
-version=1.0.9
+version=1.0.10
 display_name=magpie
 desc=开源的本地模型网关（MIT）壳包。启动时自动查询并下载上游最新 magpie，校验 SHA-256 后启动；兼容 OpenAI、Anthropic、Gemini 协议，支持多账号轮换、分组路由与隐私脱敏。
 source=thirdparty

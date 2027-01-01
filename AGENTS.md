@@ -16,7 +16,7 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前版本：`1.0.9`（tag `v1.0.9`）
+- 当前版本：`1.0.10`（tag `v1.0.10`）
 
 ## 2. 不可破坏的约束
 
@@ -29,7 +29,7 @@
    - 保持 `appname=magpie`、`/var/apps/magpie`、`/var/apps/magpie/target`、`/var/apps/magpie/var` → `/vol1/@appdata/magpie`。
    - 保持 Web 端口 `3430`、本地网关 `3425`（桌面应用直接打开 magpie 自带后台）。
    - 桌面显示名仍为 `magpie`，图标使用原 magpie 图标。
-   - 包版本递增（当前 `1.0.9`），保证能覆盖已安装版本。
+   - 包版本递增（当前 `1.0.10`），保证能覆盖已安装版本。
 3. **生命周期与自动更新**
    - `packaging/cmd/main` 只管理 magpie 本体进程（`magpie web --addr 0.0.0.0:3430 --no-open`），保留 `HOME` / XDG、`web.key` 和 Bun 解析逻辑。
    - `start` 启动前查询 `MAGPIE_REPO`（默认 `https://github.com/yetone/magpie-releases`）的 `/releases/latest`，按架构下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验 SHA-256 后替换 `${TRIM_APPDEST}/magpie`。
@@ -72,8 +72,8 @@ python3 -m unittest discover -s packaging/tests -v
 bash packaging/build.sh
 
 # 解包检查
-tar -xOzf dist/fnos-x86/magpie-1.0.9-fnos-x86.fpk manifest
-tar -tzf dist/fnos-x86/magpie-1.0.9-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.10-fnos-x86.fpk manifest
+tar -tzf dist/fnos-x86/magpie-1.0.10-fnos-x86.fpk
 ```
 
 ## 5. 发布流程
