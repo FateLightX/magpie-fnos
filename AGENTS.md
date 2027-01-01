@@ -17,7 +17,7 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前发布版本：`1.0.6`（tag `v1.0.6`）
+- 当前发布版本：`1.0.7`（tag `v1.0.7`）
 - 历史 `v1.0.0` / `v1.0.1` 是旧的独立 `magpie-dashboard` 面板包，仅作历史记录；不要再新增独立面板应用。
 
 ## 2. 不可破坏的约束
@@ -99,14 +99,14 @@ python3 -m unittest discover -s panel/tests -v
 # 构建 fpk（需要 Linux；fnpack 为 Linux 二进制）
 bash packaging/build.sh
 # 产物：
-# dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk
-# dist/fnos-arm64/magpie-1.0.6-fnos-arm64.fpk
+# dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk
+# dist/fnos-arm64/magpie-1.0.7-fnos-arm64.fpk
 # dist/SHA256SUMS
 
 # 解包检查
-tar -tzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk
-tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk manifest
-tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk manifest
+tar -xOzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk app.tgz | tar -tzf -
 ```
 
 本地运行面板后端（不经过 fnOS 网关，仅开发用）：

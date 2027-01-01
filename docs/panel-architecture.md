@@ -136,7 +136,7 @@ target/panel/server.py（Python 3 stdlib）
 | `TRIM_APPDEST` | app 内容目录 | `/var/apps/magpie/target` |
 | `TRIM_PKGVAR` | 数据目录 | `/var/apps/magpie/var` |
 | `TRIM_APPDEST_SOCK` | 网关 socket | `${TRIM_APPDEST}/app.sock` |
-| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.6` |
+| `TRIM_APPVER` | 应用/面板版本 | 读取 `../manifest` 的 `version`，再回退 `1.0.7` |
 | `MAGPIE_REPO` | 上游 Release 仓库 | `https://github.com/yetone/magpie-releases` |
 | `MAGPIE_UPDATE_OFF` | 设为 `1` 跳过启动自动更新 | 未设置 |
 

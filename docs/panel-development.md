@@ -54,8 +54,8 @@ curl -X POST -d '{}' http://127.0.0.1:8788/api/check-update
 ### 3.3 在目标 NAS 上开发/覆盖升级
 
 1. Linux 构建 fpk：`bash packaging/build.sh`
-2. 传输到 NAS：`scp dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk <user>@<nas>:/tmp/`
-3. 安装：`sudo /usr/local/bin/appcenter-cli install-fpk /tmp/magpie-1.0.6-fnos-x86.fpk`
+2. 传输到 NAS：`scp dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk <user>@<nas>:/tmp/`
+3. 安装：`sudo /usr/local/bin/appcenter-cli install-fpk /tmp/magpie-1.0.7-fnos-x86.fpk`
 4. 打开 fnOS 桌面「magpie」，或访问 `https://<nas>:5667/app/magpie/panel/`
 5. 查看日志：`/vol1/@appdata/magpie/panel.log` 与 `/vol1/@appdata/magpie/service.log`
 6. 手动生命周期：
@@ -116,16 +116,16 @@ dist/SHA256SUMS
 `SHA256SUMS` 使用 basename 条目，便于 Release 下载到同一目录后直接校验：
 
 ```text
-<sha256>  magpie-1.0.6-fnos-x86.fpk
-<sha256>  magpie-1.0.6-fnos-arm64.fpk
+<sha256>  magpie-1.0.7-fnos-x86.fpk
+<sha256>  magpie-1.0.7-fnos-arm64.fpk
 ```
 
 本地构建产物在子目录中，可用以下方式核对：
 
 ```bash
-tar -tzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk
-tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk manifest
-tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk app.tgz | tar -tzf -
+tar -tzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk manifest
+tar -xOzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk app.tgz | tar -tzf -
 ```
 
 发布后下载三个资产到同一目录再校验：
@@ -139,7 +139,7 @@ shasum -a 256 -c SHA256SUMS
 - 外层包含 `manifest`、`app.tgz`、`cmd/main`、`config/privilege`、`ICON.PNG`、`ICON_256.PNG`、`wizard/install`
 - `app.tgz` 内不包含 `magpie` 二进制（启动时自动下载），包含 `panel/server.py`、`panel/web_proxy.py`、`panel/www/`、`ui/config`、`ui/images/icon_*.png`
 - `app.tgz` 不包含 `panel/manifest`、`tests/`、`preview/`、`__pycache__`
-- x86 manifest：`appname=magpie`、`version=1.0.6`、`platform=x86`、`service_port=3430`、`micro_app=true`、`checkport=false`、`desktop_applaunchname=magpie.panel`
+- x86 manifest：`appname=magpie`、`version=1.0.7`、`platform=x86`、`service_port=3430`、`micro_app=true`、`checkport=false`、`desktop_applaunchname=magpie.panel`
 - arm manifest：`platform=arm`
 - `ui/config` 有两个入口：`magpie.panel`（`app.sock`、`/app/magpie/panel/`）与隐藏的 `magpie.web`（`web.sock`、`/app/magpie/`）
 - 图标与 `packaging/ICON*.PNG` / `panel/app/www/assets/magpie-icon.png` 哈希一致
@@ -202,7 +202,7 @@ shasum -a 256 -c SHA256SUMS
 3. Linux 构建并解包校验：
    ```bash
    bash packaging/build.sh
-   tar -xOzf dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk manifest | grep -E '^(appname|version|platform)='
+   tar -xOzf dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk manifest | grep -E '^(appname|version|platform)='
    ```
 4. 提交并推送：
    ```bash
@@ -212,19 +212,19 @@ shasum -a 256 -c SHA256SUMS
    ```
 5. 打 tag 并创建 Release：
    ```bash
-   git tag -a v1.0.6 -m "magpie v1.0.6"
-   git push origin v1.0.6
-   gh release create v1.0.6 \
+   git tag -a v1.0.7 -m "magpie v1.0.7"
+   git push origin v1.0.7
+   gh release create v1.0.7 \
      --repo FateLightX/magpie-fnos \
-     --title "v1.0.6 · magpie" \
-     --notes-file docs/releases/panel-v1.0.6.md \
-     dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk \
-     dist/fnos-arm64/magpie-1.0.6-fnos-arm64.fpk \
+     --title "v1.0.7 · magpie" \
+     --notes-file docs/releases/panel-v1.0.7.md \
+     dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk \
+     dist/fnos-arm64/magpie-1.0.7-fnos-arm64.fpk \
      dist/SHA256SUMS
    ```
 6. 验证 Release：
    ```bash
-   gh release view v1.0.6 --repo FateLightX/magpie-fnos \
+   gh release view v1.0.7 --repo FateLightX/magpie-fnos \
      --json tagName,isDraft,isPrerelease,assets
    ```
    确认非 draft、非 prerelease，资产包含两个 fpk 与 `SHA256SUMS`，且 digest 与本地 `shasum -a 256` 一致。
@@ -244,12 +244,12 @@ shasum -a 256 -c SHA256SUMS
 | 版本显示 `—` | 网关 `127.0.0.1:3425/` 是否可访问；manifest 是否可读；二进制是否可执行 |
 | 更新检查失败 | 查看 `lastChecked` tooltip/`update.error`；GitHub 403 为未登录限流，等待或稍后重试 |
 | fnOS 提示已安装但未更新 | 同版本重装会被跳过；递增 `packaging/VERSION` + `packaging/manifest`，或开发环境用 `hot-apply` |
-| 覆盖后仍出现旧 magpie-dashboard | 确认安装的是 `magpie-1.0.6-fnos-*.fpk`，`appname` 为 `magpie`；旧独立面板 Release 仅作历史 |
+| 覆盖后仍出现旧 magpie-dashboard | 确认安装的是 `magpie-1.0.7-fnos-*.fpk`，`appname` 为 `magpie`；旧独立面板 Release 仅作历史 |
 | 打开 Web 界面要求密钥 | 正常；面板不读取 `web.key`，首次需输入安装 magpie 时设置的密钥 |
 
 ## 9. 真机 fnOS 验收清单
 
-- [ ] `appcenter-cli install-fpk magpie-1.0.6-fnos-x86.fpk` 成功覆盖原 magpie（或 ARM64 对应包）
+- [ ] `appcenter-cli install-fpk magpie-1.0.7-fnos-x86.fpk` 成功覆盖原 magpie（或 ARM64 对应包）
 - [ ] 桌面仍只有一个「magpie」，图标为原 magpie 图标
 - [ ] `/app/magpie/panel/` 面板加载正常，`/app/magpie/` Web 代理加载正常，无 401/404
 - [ ] 状态显示原 magpie 运行状态、运行版本、包版本、PID、模型数

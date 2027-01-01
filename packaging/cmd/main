@@ -130,7 +130,7 @@ update_magpie() {
 }
 
 PANEL_VERSION="${TRIM_APPVER:-$(read_manifest_version)}"
-[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.6"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.7"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
 

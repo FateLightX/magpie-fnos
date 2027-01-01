@@ -1,5 +1,7 @@
 # magpie v1.0.6
 
+> v1.0.7 起面板头部不再显示 `fnOS 应用` 文案。
+
 修复升级后浏览器缓存旧 `app.js` 导致的状态读取错误：
 
 `Cannot set properties of null (setting 'textContent')`

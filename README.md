@@ -17,7 +17,7 @@
 | ARM64 | `magpie-<版本>-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.6-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.7-fnos-x86.fpk
 ```
 
 这个包就是原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，会**覆盖升级**之前安装的 magpie，不会新增第二个应用：
@@ -61,8 +61,8 @@ bash packaging/build.sh
 脚本只下载 `fnpack 1.2.3`，把 `panel/app/` 内嵌到应用包的 `target/panel/`；**不再把 magpie 二进制打进 fpk**。输出：
 
 ```text
-dist/fnos-x86/magpie-1.0.6-fnos-x86.fpk
-dist/fnos-arm64/magpie-1.0.6-fnos-arm64.fpk
+dist/fnos-x86/magpie-1.0.7-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.7-fnos-arm64.fpk
 dist/SHA256SUMS
 ```
 
@@ -110,5 +110,5 @@ docs/                     # AI/开发/API/Release 文档
 - [docs/panel-architecture.md](docs/panel-architecture.md)
 - [docs/panel-api.md](docs/panel-api.md)
 - [docs/panel-development.md](docs/panel-development.md)
-- [docs/releases/panel-v1.0.6.md](docs/releases/panel-v1.0.6.md)
+- [docs/releases/panel-v1.0.7.md](docs/releases/panel-v1.0.7.md)
 - [panel/README.md](panel/README.md)

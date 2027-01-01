@@ -8,7 +8,8 @@
 | [panel-architecture.md](panel-architecture.md) | 开发者 | 单包架构、生命周期、采集、更新检查、安全 |
 | [panel-api.md](panel-api.md) | 前端/后端/测试 | API 契约、字段、错误码、curl 示例 |
 | [panel-development.md](panel-development.md) | 开发者 | 本地开发、测试、fpk 构建、发布、排障 |
-| [releases/panel-v1.0.6.md](releases/panel-v1.0.6.md) | 发布/用户 | v1.0.6：修复旧 app.js 缓存导致的 textContent 报错 |
+| [releases/panel-v1.0.7.md](releases/panel-v1.0.7.md) | 发布/用户 | v1.0.7：删除面板头部 fnOS 应用字样 |
+| [releases/panel-v1.0.6.md](releases/panel-v1.0.6.md) | 历史记录 | v1.0.6：修复旧 app.js 缓存导致的 textContent 报错 |
 | [releases/panel-v1.0.5.md](releases/panel-v1.0.5.md) | 历史记录 | v1.0.5：Web/网关使用局域网地址 |
 | [releases/panel-v1.0.4.md](releases/panel-v1.0.4.md) | 历史记录 | v1.0.4：Web 入口 `/app/magpie`，面板 `/app/magpie/panel` |
 | [releases/panel-v1.0.3.md](releases/panel-v1.0.3.md) | 历史记录 | v1.0.3：壳包启动自动拉最新 magpie |
