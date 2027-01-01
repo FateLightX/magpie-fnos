@@ -18,7 +18,7 @@ PANEL_LOG="${DATA_DIR}/panel.log"
 PANEL_PID="${DATA_DIR}/panel.pid"
 SOCKET_PATH="${TRIM_APPDEST_SOCK:-${APP_DIR}/app.sock}"
 PORT="${TRIM_SERVICE_PORT:-3430}"
-GATEWAY_PREFIX="/app/${APP_NAME}/panel"
+GATEWAY_PREFIX="/app/${APP_NAME}"
 MAGPIE_REPO="${MAGPIE_REPO:-https://github.com/yetone/magpie-releases}"
 UPDATE_LOG="${DATA_DIR}/update.log"
 CACHE_DIR="${DATA_DIR}/bin"
@@ -207,7 +207,7 @@ start_background_update() {
 }
 
 PANEL_VERSION="${TRIM_APPVER:-$(read_manifest_version)}"
-[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.13"
+[ -n "${PANEL_VERSION}" ] || PANEL_VERSION="1.0.14"
 
 mkdir -p "${DATA_DIR}" "$(dirname "${SOCKET_PATH}")" 2>/dev/null || true
 

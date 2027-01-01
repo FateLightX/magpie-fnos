@@ -7,8 +7,8 @@
       "port": "",
       "protocol": "",
       "gatewaySocket": "app.sock",
-      "gatewayPrefix": "/app/magpie/panel",
-      "url": "/app/magpie/panel/",
+      "gatewayPrefix": "/app/magpie",
+      "url": "/app/magpie/",
       "allUsers": true
     }
   }

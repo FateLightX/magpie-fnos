@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 PANEL_NAME = "magpie-panel"
-DEFAULT_PANEL_VERSION = "1.0.13"
+DEFAULT_PANEL_VERSION = "1.0.14"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -56,11 +56,11 @@ def _env_float(name: str, default: float, minimum: float, maximum: float) -> flo
     return max(minimum, min(maximum, value))
 
 
-GATEWAY_PREFIX = (os.environ.get("GATEWAY_PREFIX") or "/app/magpie/panel").strip().rstrip("/")
+GATEWAY_PREFIX = (os.environ.get("GATEWAY_PREFIX") or "/app/magpie").strip().rstrip("/")
 if not GATEWAY_PREFIX.startswith("/"):
     GATEWAY_PREFIX = "/" + GATEWAY_PREFIX
 if not GATEWAY_PREFIX:
-    GATEWAY_PREFIX = "/app/magpie/panel"
+    GATEWAY_PREFIX = "/app/magpie"
 
 WWW_DIR = Path(os.environ.get("WWW_DIR") or (Path(__file__).resolve().parent / "www")).resolve()
 SOCKET_PATH = os.environ.get("SOCKET_PATH", "").strip()

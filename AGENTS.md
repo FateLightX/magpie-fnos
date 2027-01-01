@@ -17,22 +17,22 @@
 - 上游二进制：`https://github.com/yetone/magpie-releases`
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
-- 当前版本：`1.0.13`（tag `v1.0.13`）
+- 当前版本：`1.0.14`（tag `v1.0.14`）
 
 ## 2. 不可破坏的约束
 
 1. **单一 fnOS 内嵌面板 + 3430 端口直连**
    - `packaging/manifest`：`desktop_applaunchname=magpie.panel`、`service_port=3430`、`install_dep_apps=bunjs`、`disable_authorization_path=true`、`checkport=false`；不包含 `micro_app`，避免 fnOS 自动注册 `/app/magpie`。
-   - `packaging/app/ui/config` 只有唯一入口 `magpie.panel`：`type=iframe`、`gatewaySocket="app.sock"`、`gatewayPrefix="/app/magpie/panel"`、`url="/app/magpie/panel/"`、`allUsers=true`；不包含 `microApp`。
-   - 不恢复隐藏的 `magpie.web`、`/app/magpie` Web 网关入口、`web.sock` 或 `panel/app/web_proxy.py`。
-   - 面板静态页只允许 fnOS iframe 加载：浏览器顶层直开（`Sec-Fetch-Dest: document`）返回 403；`/app/magpie` 不注册。
+   - `packaging/app/ui/config` 只有唯一入口 `magpie.panel`：`type=iframe`、`gatewaySocket="app.sock"`、`gatewayPrefix="/app/magpie"`、`url="/app/magpie/"`、`allUsers=true`；不包含 `microApp`。
+   - 不恢复隐藏的 `magpie.web`、独立 Web 网关入口、`web.sock` 或 `panel/app/web_proxy.py`。
+   - 面板静态页只允许 fnOS iframe 加载：浏览器顶层直开（`Sec-Fetch-Dest: document`）返回 403。
    - magpie 本体始终监听 `0.0.0.0:3430`，保持 3430 端口直连开放；本地模型网关为 `127.0.0.1:3425`。
 2. **覆盖原 magpie 应用**
    - 保持 `appname=magpie`、`/var/apps/magpie`、`/var/apps/magpie/target`、`/var/apps/magpie/var` → `/vol1/@appdata/magpie`。
    - 桌面显示名仍为 `magpie`，图标使用原 magpie 图标。
-   - 版本递增（当前 `1.0.13`），保证覆盖已安装版本。
+   - 版本递增（当前 `1.0.14`），保证覆盖已安装版本。
 3. **生命周期与自动更新**
-   - `packaging/cmd/main` 同时启动 magpie 本体（`magpie web --addr 0.0.0.0:3430 --no-open`）和面板（Python 3，`panel/server.py`，监听 `${TRIM_APPDEST}/app.sock`，前缀 `/app/magpie/panel`）。
+   - `packaging/cmd/main` 同时启动 magpie 本体（`magpie web --addr 0.0.0.0:3430 --no-open`）和面板（Python 3，`panel/server.py`，监听 `${TRIM_APPDEST}/app.sock`，前缀 `/app/magpie`）。
    - `start` 优先激活 `${TRIM_PKGVAR}/bin/` 中已校验缓存并立即启动 magpie 与面板；已有 `${TRIM_APPDEST}/magpie` 时直接启动，不等待 GitHub 查询。
    - 服务和面板就绪后才启动后台更新进程（`setsid`/`nohup`，单实例锁 `${TRIM_PKGVAR}/bin/update.lock`）：查询 `MAGPIE_REPO`（默认 `https://github.com/yetone/magpie-releases`）的 `/releases/latest`，下载 `magpie-cli-linux-{amd64,arm64}` 与 `SHA256SUMS`，校验 SHA-256 后写入版本化缓存，下次 `start` 自动激活。
    - 首次安装且没有二进制/缓存时才同步下载并激活；超时默认查询 10 秒、单文件下载 90 秒（`MAGPIE_QUERY_MAX_TIME` / `MAGPIE_DOWNLOAD_MAX_TIME` 可覆盖）；失败保留旧二进制或启动失败并清理进程。
@@ -53,7 +53,7 @@
 |------|------|
 | `packaging/VERSION` | 当前壳包版本单一来源 |
 | `packaging/manifest` | 应用元数据、3430、`magpie.panel`、bunjs（无 `micro_app`） |
-| `packaging/app/ui/config` | 唯一 fnOS 桌面入口 `magpie.panel` → `/app/magpie/panel/`（`app.sock`） |
+| `packaging/app/ui/config` | 唯一 fnOS 桌面入口 `magpie.panel` → `/app/magpie/`（`app.sock`） |
 | `packaging/cmd/main` | magpie 本体生命周期、快速启动、后台更新与二进制缓存、内嵌面板、旧 web proxy 清理 |
 | `packaging/build.sh` | Linux 下双架构壳包构建，嵌入面板、不下载/嵌入 magpie 二进制 |
 | `panel/app/server.py` | Python 3 标准库面板后端：静态页、状态采集、更新检查、鉴权 |
@@ -76,8 +76,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s panel/tests -v
 bash packaging/build.sh
 
 # 解包检查
-tar -xOzf dist/fnos-x86/magpie-1.0.13-fnos-x86.fpk manifest
-tar -tzf dist/fnos-x86/magpie-1.0.13-fnos-x86.fpk
+tar -xOzf dist/fnos-x86/magpie-1.0.14-fnos-x86.fpk manifest
+tar -tzf dist/fnos-x86/magpie-1.0.14-fnos-x86.fpk
 ```
 
 ## 5. 发布流程

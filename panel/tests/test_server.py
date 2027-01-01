@@ -68,14 +68,14 @@ class PanelServerTests(unittest.TestCase):
                 "PANEL_ALLOW_NO_AUTH": "0",
                 "PANEL_DATA_DIR": str(self.tmp / "data"),
                 "PANEL_PORT": "",
-                "PANEL_VERSION": "1.0.13",
-                "GATEWAY_PREFIX": "/app/magpie/panel",
+                "PANEL_VERSION": "1.0.14",
+                "GATEWAY_PREFIX": "/app/magpie",
                 "WWW_DIR": str(APP_DIR / "www"),
                 "SOCKET_PATH": str(self.sock_path),
                 "TRIM_APPDEST": "",
                 "TRIM_PKGVAR": "",
                 "TRIM_APPNAME": "",
-                "TRIM_APPVER": "1.0.13",
+                "TRIM_APPVER": "1.0.14",
             }
         )
         importlib.reload(srv)
@@ -113,8 +113,8 @@ class PanelServerTests(unittest.TestCase):
         health = json.loads(body)
         self.assertTrue(health["ok"])
         self.assertEqual(health["name"], "magpie-panel")
-        self.assertEqual(health["version"], "1.0.13")
-        self.assertEqual(health["gateway_prefix"], "/app/magpie/panel")
+        self.assertEqual(health["version"], "1.0.14")
+        self.assertEqual(health["gateway_prefix"], "/app/magpie")
 
         status, _, _ = unix_request(self.sock_path, "GET", "/api/status")
         self.assertEqual(status, 401)
@@ -122,7 +122,7 @@ class PanelServerTests(unittest.TestCase):
         status, headers, body = unix_request(
             self.sock_path,
             "GET",
-            "/app/magpie/panel/",
+            "/app/magpie/",
             headers={"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate"},
         )
         self.assertEqual(status, 200)
@@ -132,32 +132,32 @@ class PanelServerTests(unittest.TestCase):
         status, _, body = unix_request(
             self.sock_path,
             "GET",
-            "/app/magpie/panel/",
+            "/app/magpie/",
             headers={"Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate"},
         )
         self.assertEqual(status, 403)
         self.assertIn(b"iframe", body)
 
-        status, _, _ = unix_request(self.sock_path, "GET", "/app/magpie")
-        self.assertEqual(status, 404)
-
         status, headers, _ = unix_request(
-            self.sock_path, "GET", "/app/magpie/panel"
+            self.sock_path, "GET", "/app/magpie"
         )
         self.assertEqual(status, 308)
-        self.assertEqual(headers.get("location"), "/app/magpie/panel/")
+        self.assertEqual(headers.get("location"), "/app/magpie/")
+
+        status, _, _ = unix_request(self.sock_path, "GET", "/app/magpie/panel")
+        self.assertEqual(status, 404)
 
         status, _, _ = unix_request(
             self.sock_path,
             "GET",
-            "/app/magpie/panel/assets/magpie-icon.png",
+            "/app/magpie/assets/magpie-icon.png",
         )
         self.assertEqual(status, 200)
 
         status, _, _ = unix_request(
             self.sock_path,
             "GET",
-            "/app/magpie/panel/../server.py",
+            "/app/magpie/../server.py",
         )
         self.assertIn(status, (400, 403))
 

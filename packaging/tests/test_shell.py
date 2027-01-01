@@ -62,7 +62,7 @@ class PackagingTests(unittest.TestCase):
         version = (ROOT / "packaging" / "VERSION").read_text().strip()
         self.assertEqual(manifest["appname"], "magpie")
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "1.0.13")
+        self.assertEqual(version, "1.0.14")
         self.assertEqual(manifest["display_name"], "magpie")
         self.assertEqual(manifest["service_port"], "3430")
         self.assertEqual(manifest["desktop_applaunchname"], "magpie.panel")
@@ -83,8 +83,8 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(entry["port"], "")
         self.assertEqual(entry["protocol"], "")
         self.assertEqual(entry["gatewaySocket"], "app.sock")
-        self.assertEqual(entry["gatewayPrefix"], "/app/magpie/panel")
-        self.assertEqual(entry["url"], "/app/magpie/panel/")
+        self.assertEqual(entry["gatewayPrefix"], "/app/magpie")
+        self.assertEqual(entry["url"], "/app/magpie/")
         self.assertTrue(entry["allUsers"])
         self.assertNotIn("magpie.web", ui[".url"])
 
@@ -127,14 +127,14 @@ class PackagingTests(unittest.TestCase):
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
-            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.13-fnos-x86.fpk"
-            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.13-fnos-arm64.fpk"
+            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.14-fnos-x86.fpk"
+            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.14-fnos-arm64.fpk"
             self.assertTrue(x86.is_file())
             self.assertTrue(arm.is_file())
 
             with tarfile.open(x86, "r:gz") as outer:
                 manifest = outer.extractfile("manifest").read().decode("utf-8")
-                self.assertIn("version=1.0.13", manifest)
+                self.assertIn("version=1.0.14", manifest)
                 self.assertIn("platform=x86", manifest)
                 names = outer.getnames()
                 self.assertIn("cmd/main", names)
@@ -247,7 +247,7 @@ class LifecycleTests(unittest.TestCase):
                     "TRIM_APPDEST": str(target),
                     "TRIM_PKGVAR": str(data),
                     "TRIM_SERVICE_PORT": str(port),
-                    "TRIM_APPVER": "1.0.13",
+                    "TRIM_APPVER": "1.0.14",
                     "TRIM_APPDEST_SOCK": str(sock_path),
                     "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
                     "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
@@ -268,12 +268,12 @@ class LifecycleTests(unittest.TestCase):
                 self.assertFalse((data / "web-proxy.pid").exists())
 
                 code, body = unix_get(
-                    sock_path, "/app/magpie/panel/api/health"
+                    sock_path, "/app/magpie/api/health"
                 )
                 self.assertEqual(code, 200)
                 health = json.loads(body)
-                self.assertEqual(health["gateway_prefix"], "/app/magpie/panel")
-                self.assertEqual(health["version"], "1.0.13")
+                self.assertEqual(health["gateway_prefix"], "/app/magpie")
+                self.assertEqual(health["version"], "1.0.14")
 
                 probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 probe.settimeout(1)
@@ -343,7 +343,7 @@ class LifecycleTests(unittest.TestCase):
                     "TRIM_APPDEST": str(target),
                     "TRIM_PKGVAR": str(data),
                     "TRIM_SERVICE_PORT": str(port),
-                    "TRIM_APPVER": "1.0.12",
+                    "TRIM_APPVER": "1.0.14",
                     "TRIM_APPDEST_SOCK": str(sock_path),
                     "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
                     "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
@@ -427,7 +427,7 @@ class LifecycleTests(unittest.TestCase):
                     "TRIM_APPDEST": str(target),
                     "TRIM_PKGVAR": str(data),
                     "TRIM_SERVICE_PORT": str(port),
-                    "TRIM_APPVER": "1.0.12",
+                    "TRIM_APPVER": "1.0.14",
                     "TRIM_APPDEST_SOCK": str(sock_path),
                     "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
                     "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",

@@ -1,13 +1,13 @@
 # magpie-fnos
 
-> `YUNXI-fi/magpie-fnos` 的 fnOS 应用壳包：`appname=magpie`，单一 `magpie.panel` fnOS 内嵌控制面板（`app.sock` → `/app/magpie/panel/`），同时保持 `3430` 端口直连；无隐藏 `/app/magpie` Web 网关；启动时自动下载上游最新 magpie（校验 SHA-256）。开发前遵守 `AGENTS.md`。
+> `YUNXI-fi/magpie-fnos` 的 fnOS 应用壳包：`appname=magpie`，单一 `magpie.panel` fnOS 内嵌控制面板（`app.sock` → `/app/magpie/`），同时保持 `3430` 端口直连；启动时自动下载上游最新 magpie（校验 SHA-256）。开发前遵守 `AGENTS.md`。
 
 ## Core
 
 - [AGENTS.md](AGENTS.md): 硬约束、文件地图、测试与发布规则
 - [README.md](README.md): 仓库总览、安装、使用与构建
 - [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md): 一页式 AI 上下文
-- [docs/releases/v1.0.13.md](docs/releases/v1.0.13.md): 当前版本发布说明
+- [docs/releases/v1.0.14.md](docs/releases/v1.0.14.md): 当前版本发布说明
 
 ## Key Source
 
