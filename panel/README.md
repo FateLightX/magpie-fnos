@@ -6,7 +6,7 @@
 
 - 桌面默认入口：`magpie.panel`
 - fnOS 网关：`app.sock`，前缀 `/app/magpie`，页面 `/app/magpie/`
-- 仅允许 fnOS 桌面 iframe 加载；浏览器顶层直接打开静态页返回 403
+- 允许 fnOS 桌面 iframe 与浏览器直接访问 `/app/magpie`
 - magpie Web：独立监听 `0.0.0.0:3430`，直接访问 `http://<NAS 地址>:3430/`
 - 不注册隐藏的 `magpie.web` Web 网关，不启动 `web.sock` 或 `web_proxy.py`
 

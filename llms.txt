@@ -7,7 +7,7 @@
 - [AGENTS.md](AGENTS.md): 硬约束、文件地图、测试与发布规则
 - [README.md](README.md): 仓库总览、安装、使用与构建
 - [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md): 一页式 AI 上下文
-- [docs/releases/v1.0.14.md](docs/releases/v1.0.14.md): 当前版本发布说明
+- [docs/releases/v1.0.15.md](docs/releases/v1.0.15.md): 当前版本发布说明
 
 ## Key Source
 

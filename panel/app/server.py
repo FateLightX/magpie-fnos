@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 PANEL_NAME = "magpie-panel"
-DEFAULT_PANEL_VERSION = "1.0.14"
+DEFAULT_PANEL_VERSION = "1.0.15"
 PANEL_VERSION = (os.environ.get("PANEL_VERSION") or DEFAULT_PANEL_VERSION).strip()
 
 
@@ -1274,9 +1274,6 @@ class PanelHandler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.close_connection = True
             self.end_headers()
-            return
-        if (self.headers.get("Sec-Fetch-Dest") or "").strip().lower() == "document":
-            self._send_error_json(403, "fnOS embedded iframe only")
             return
         if path == "/":
             rel = "index.html"

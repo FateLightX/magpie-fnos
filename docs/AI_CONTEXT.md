@@ -9,7 +9,7 @@
 - 原始打包仓库：`https://github.com/YUNXI-fi/magpie-fnos`
 - 当前发布仓库：`https://github.com/FateLightX/magpie-fnos`
 - 上游 Release：`https://github.com/yetone/magpie-releases`
-- 当前版本：`1.0.14`（tag `v1.0.14`）
+- 当前版本：`1.0.15`（tag `v1.0.15`）
 
 ## 目录与运行契约
 
@@ -18,7 +18,7 @@
 | `appname` | `magpie` |
 | 安装目录 | `/var/apps/magpie`、`/var/apps/magpie/target` |
 | 数据目录 | `/vol1/@appdata/magpie`（`/var/apps/magpie/var`） |
-| 桌面入口 | `magpie.panel` → `/app/magpie/`（`app.sock`，仅 iframe） |
+| 桌面入口 | `magpie.panel` → `/app/magpie/`（`app.sock`，iframe 与浏览器均可访问） |
 | Web 端口 | `0.0.0.0:3430` 直连开放 |
 | 本地网关 | `127.0.0.1:3425` |
 | 依赖 | `install_dep_apps=bunjs` |
@@ -44,7 +44,7 @@
 - `packaging/app/ui/config` 仅保留 `magpie.panel` 一个 iframe 入口，`gatewaySocket=app.sock`、`gatewayPrefix=/app/magpie`，不包含 `microApp`。
 - 禁止恢复 `magpie.web`、独立 Web 网关入口、`web.sock` 与 `panel/app/web_proxy.py`。
 - `manifest` 保持 `appname=magpie`、`desktop_applaunchname=magpie.panel`、`service_port=3430`、`disable_authorization_path=true`，不包含 `micro_app`。
-- 面板静态页只接受 fnOS iframe：顶层文档导航（`Sec-Fetch-Dest: document`）返回 403。
+- `/app/magpie` 同时允许 fnOS 桌面 iframe 与浏览器直接访问。
 - 面板读取只读状态，不读取/返回 `web.key`、`settings.json`；除 `/api/health` 外面板 API 校验 `X-Trim-Userid`。
 - `packaging/build.sh` 嵌入 `panel/app/`，不下载或嵌入 magpie 二进制。
 - 版本三处一致：`packaging/VERSION`、`packaging/manifest`、Git tag / Release 资产名。

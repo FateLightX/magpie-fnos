@@ -68,14 +68,14 @@ class PanelServerTests(unittest.TestCase):
                 "PANEL_ALLOW_NO_AUTH": "0",
                 "PANEL_DATA_DIR": str(self.tmp / "data"),
                 "PANEL_PORT": "",
-                "PANEL_VERSION": "1.0.14",
+                "PANEL_VERSION": "1.0.15",
                 "GATEWAY_PREFIX": "/app/magpie",
                 "WWW_DIR": str(APP_DIR / "www"),
                 "SOCKET_PATH": str(self.sock_path),
                 "TRIM_APPDEST": "",
                 "TRIM_PKGVAR": "",
                 "TRIM_APPNAME": "",
-                "TRIM_APPVER": "1.0.14",
+                "TRIM_APPVER": "1.0.15",
             }
         )
         importlib.reload(srv)
@@ -113,7 +113,7 @@ class PanelServerTests(unittest.TestCase):
         health = json.loads(body)
         self.assertTrue(health["ok"])
         self.assertEqual(health["name"], "magpie-panel")
-        self.assertEqual(health["version"], "1.0.14")
+        self.assertEqual(health["version"], "1.0.15")
         self.assertEqual(health["gateway_prefix"], "/app/magpie")
 
         status, _, _ = unix_request(self.sock_path, "GET", "/api/status")
@@ -135,8 +135,8 @@ class PanelServerTests(unittest.TestCase):
             "/app/magpie/",
             headers={"Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate"},
         )
-        self.assertEqual(status, 403)
-        self.assertIn(b"iframe", body)
+        self.assertEqual(status, 200)
+        self.assertIn(b"magpie", body)
 
         status, headers, _ = unix_request(
             self.sock_path, "GET", "/app/magpie"
