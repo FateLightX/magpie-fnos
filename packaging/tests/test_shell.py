@@ -35,46 +35,76 @@ def free_port():
     return port
 
 
+def unix_get(socket_path, path, headers=None):
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(4)
+    sock.connect(str(socket_path))
+    lines = [f"GET {path} HTTP/1.1", "Host: localhost", "Connection: close"]
+    for key, value in (headers or {}).items():
+        lines.append(f"{key}: {value}")
+    sock.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("utf-8"))
+    chunks = []
+    while True:
+        chunk = sock.recv(65536)
+        if not chunk:
+            break
+        chunks.append(chunk)
+    sock.close()
+    raw = b"".join(chunks)
+    head, _, body = raw.partition(b"\r\n\r\n")
+    first = head.split(b"\r\n", 1)[0]
+    return int(first.split(b" ")[1]), body
+
+
 class PackagingTests(unittest.TestCase):
-    def test_manifest_and_ui_have_no_panel_or_gateway_entries(self):
+    def test_manifest_and_ui_have_single_fnOS_iframe_panel(self):
         manifest = parse_manifest(ROOT / "packaging" / "manifest")
         version = (ROOT / "packaging" / "VERSION").read_text().strip()
         self.assertEqual(manifest["appname"], "magpie")
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "1.0.10")
+        self.assertEqual(version, "1.0.11")
         self.assertEqual(manifest["display_name"], "magpie")
         self.assertEqual(manifest["service_port"], "3430")
-        self.assertEqual(manifest["desktop_applaunchname"], "magpie.main")
+        self.assertEqual(manifest["desktop_applaunchname"], "magpie.panel")
         self.assertEqual(manifest["install_dep_apps"], "bunjs")
-        self.assertNotIn("micro_app", manifest)
-        self.assertNotIn("disable_authorization_path", manifest)
+        self.assertEqual(manifest["micro_app"], "true")
+        self.assertEqual(manifest["disable_authorization_path"], "true")
 
-        ui = json.loads((ROOT / "packaging" / "app" / "ui" / "config").read_text(encoding="utf-8"))
-        self.assertEqual(list(ui[".url"].keys()), ["magpie.main"])
-        entry = ui[".url"]["magpie.main"]
+        ui = json.loads(
+            (ROOT / "packaging" / "app" / "ui" / "config").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(list(ui[".url"].keys()), ["magpie.panel"])
+        entry = ui[".url"]["magpie.panel"]
+        self.assertEqual(entry["title"], "magpie")
         self.assertEqual(entry["type"], "iframe")
-        self.assertEqual(entry["protocol"], "http")
-        self.assertEqual(entry["port"], "3430")
-        self.assertEqual(entry["url"], "/")
-        self.assertNotIn("gatewaySocket", entry)
-        self.assertNotIn("gatewayPrefix", entry)
-        self.assertNotIn("microApp", entry)
+        self.assertTrue(entry["microApp"])
+        self.assertEqual(entry["port"], "")
+        self.assertEqual(entry["protocol"], "")
+        self.assertEqual(entry["gatewaySocket"], "app.sock")
+        self.assertEqual(entry["gatewayPrefix"], "/app/magpie/panel")
+        self.assertEqual(entry["url"], "/app/magpie/panel/")
+        self.assertTrue(entry["allUsers"])
+        self.assertNotIn("magpie.web", ui[".url"])
 
-    def test_panel_source_is_removed_and_cmd_has_no_panel(self):
-        self.assertFalse((ROOT / "panel").exists())
-        self.assertFalse((ROOT / "preview").exists())
+    def test_panel_iframe_and_direct_port_without_web_proxy(self):
         main_path = ROOT / "packaging" / "cmd" / "main"
         main_text = main_path.read_text(encoding="utf-8")
         self.assertTrue(os.access(main_path, os.X_OK))
-        self.assertNotIn("/app/magpie", main_text)
-        self.assertNotIn("start_panel", main_text)
+        self.assertIn("start_panel", main_text)
+        self.assertIn("0.0.0.0:${PORT}", main_text)
         self.assertNotIn("start_web_proxy", main_text)
-        self.assertIn("update_magpie", main_text)
+        self.assertNotIn("WEB_PROXY_SOCKET", main_text)
+        self.assertTrue((ROOT / "panel" / "app" / "server.py").is_file())
+        self.assertTrue((ROOT / "panel" / "app" / "www" / "index.html").is_file())
+        self.assertFalse((ROOT / "panel" / "app" / "web_proxy.py").exists())
 
     def test_shell_build_produces_clean_fpk(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "project"
             shutil.copytree(ROOT / "packaging", project / "packaging")
+            shutil.copytree(ROOT / "panel" / "app", project / "panel" / "app")
             fake = Path(tmp) / "fake-fnpack"
             fake.write_text(
                 "#!/bin/bash\n"
@@ -97,27 +127,33 @@ class PackagingTests(unittest.TestCase):
                 timeout=30,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)
-            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.10-fnos-x86.fpk"
-            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.10-fnos-arm64.fpk"
+            x86 = project / "dist" / "fnos-x86" / "magpie-1.0.11-fnos-x86.fpk"
+            arm = project / "dist" / "fnos-arm64" / "magpie-1.0.11-fnos-arm64.fpk"
             self.assertTrue(x86.is_file())
             self.assertTrue(arm.is_file())
 
             with tarfile.open(x86, "r:gz") as outer:
                 manifest = outer.extractfile("manifest").read().decode("utf-8")
-                self.assertIn("version=1.0.10", manifest)
+                self.assertIn("version=1.0.11", manifest)
                 self.assertIn("platform=x86", manifest)
-                self.assertNotIn("micro_app=", manifest)
                 names = outer.getnames()
                 self.assertIn("cmd/main", names)
-                if "app.tgz" in names:
-                    inner_bytes = outer.extractfile("app.tgz").read()
-                    inner_path = Path(tmp) / "app.tgz"
-                    inner_path.write_bytes(inner_bytes)
-                    with tarfile.open(inner_path, "r:gz") as inner:
-                        inner_names = inner.getnames()
-                        self.assertFalse(any(name.startswith("panel") or name == "magpie" for name in inner_names))
-                        ui_config = json.loads(inner.extractfile("ui/config").read().decode("utf-8"))
-                        self.assertEqual(list(ui_config[".url"].keys()), ["magpie.main"])
+                inner_bytes = outer.extractfile("app.tgz").read()
+
+            inner_path = Path(tmp) / "app.tgz"
+            inner_path.write_bytes(inner_bytes)
+            with tarfile.open(inner_path, "r:gz") as inner:
+                inner_names = inner.getnames()
+                self.assertIn("panel/server.py", inner_names)
+                self.assertIn("panel/www/index.html", inner_names)
+                self.assertIn("panel/www/assets/magpie-icon.png", inner_names)
+                self.assertNotIn("panel/web_proxy.py", inner_names)
+                self.assertFalse(any("tests" in name for name in inner_names))
+                self.assertFalse(any(name == "magpie" for name in inner_names))
+                ui_config = json.loads(
+                    inner.extractfile("ui/config").read().decode("utf-8")
+                )
+                self.assertEqual(list(ui_config[".url"].keys()), ["magpie.panel"])
 
             sums = (project / "dist" / "SHA256SUMS").read_text(encoding="utf-8")
             self.assertIn(hashlib.sha256(x86.read_bytes()).hexdigest(), sums)
@@ -150,7 +186,7 @@ class LifecycleTests(unittest.TestCase):
             timeout=30,
         )
 
-    def test_start_downloads_latest_and_cleans_legacy_panel(self):
+    def test_start_keeps_panel_iframe_and_cleans_legacy_web_proxy(self):
         asset_bytes = self._fake_magpie_script()
         sha = hashlib.sha256(asset_bytes).hexdigest()
 
@@ -191,14 +227,17 @@ class LifecycleTests(unittest.TestCase):
             target.mkdir()
             data.mkdir()
             port = free_port()
+            sock_path = target / "app.sock"
 
-            legacy_panel_dir = target / "panel"
-            legacy_panel_dir.mkdir(parents=True, exist_ok=True)
-            legacy_panel = legacy_panel_dir / "server.py"
-            legacy_panel.write_text("import time\ntime.sleep(300)\n", encoding="utf-8")
-            panel_proc = subprocess.Popen(["python3", str(legacy_panel)])
-            (data / "panel.pid").write_text(f"{panel_proc.pid}\n")
-            (target / "app.sock").write_text("stale")
+            panel_dir = target / "panel"
+            panel_dir.mkdir(parents=True)
+            shutil.copytree(ROOT / "panel" / "app" / "www", panel_dir / "www")
+            shutil.copy2(ROOT / "panel" / "app" / "server.py", panel_dir / "server.py")
+
+            legacy_proxy = panel_dir / "web_proxy.py"
+            legacy_proxy.write_text("import time\ntime.sleep(300)\n", encoding="utf-8")
+            proxy_proc = subprocess.Popen(["python3", str(legacy_proxy)])
+            (data / "web-proxy.pid").write_text(f"{proxy_proc.pid}\n")
             (target / "web.sock").write_text("stale")
 
             env = os.environ.copy()
@@ -208,7 +247,8 @@ class LifecycleTests(unittest.TestCase):
                     "TRIM_APPDEST": str(target),
                     "TRIM_PKGVAR": str(data),
                     "TRIM_SERVICE_PORT": str(port),
-                    "TRIM_APPVER": "1.0.10",
+                    "TRIM_APPVER": "1.0.11",
+                    "TRIM_APPDEST_SOCK": str(sock_path),
                     "MAGPIE_REPO": f"http://127.0.0.1:{server.server_address[1]}",
                     "PATH": os.environ.get("PATH", "") + ":/usr/bin:/bin",
                 }
@@ -222,23 +262,44 @@ class LifecycleTests(unittest.TestCase):
 
                 self.assertEqual((target / "magpie").read_bytes(), asset_bytes)
                 self.assertEqual((data / "magpie.version").read_text().strip(), "9.9.9")
-                self.assertFalse((target / "app.sock").exists())
+                self.assertTrue((data / "panel.pid").is_file())
+                self.assertTrue(sock_path.exists())
                 self.assertFalse((target / "web.sock").exists())
-                self.assertFalse((data / "panel.pid").exists())
                 self.assertFalse((data / "web-proxy.pid").exists())
+
+                code, body = unix_get(
+                    sock_path, "/app/magpie/panel/api/health"
+                )
+                self.assertEqual(code, 200)
+                health = json.loads(body)
+                self.assertEqual(health["gateway_prefix"], "/app/magpie/panel")
+                self.assertEqual(health["version"], "1.0.11")
+
+                probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                probe.settimeout(1)
+                try:
+                    probe.connect(("127.0.0.1", port))
+                finally:
+                    probe.close()
+
                 time.sleep(0.3)
                 deadline = time.time() + 5
-                while panel_proc.poll() is None and time.time() < deadline:
+                while proxy_proc.poll() is None and time.time() < deadline:
                     time.sleep(0.1)
-                self.assertIsNotNone(panel_proc.poll(), msg="legacy panel process should be stopped")
+                self.assertIsNotNone(
+                    proxy_proc.poll(),
+                    msg="legacy web proxy should be stopped",
+                )
             finally:
                 self._run_cmd(main_script, env, "stop")
-                if panel_proc.poll() is None:
-                    panel_proc.terminate()
-                    panel_proc.wait(timeout=5)
+                if proxy_proc.poll() is None:
+                    proxy_proc.terminate()
+                    proxy_proc.wait(timeout=5)
                 server.shutdown()
                 server.server_close()
 
+            status_after_stop = self._run_cmd(main_script, env, "stop")
+            self.assertEqual(status_after_stop.returncode, 0)
             status_after_stop = self._run_cmd(main_script, env, "status")
             self.assertEqual(status_after_stop.returncode, 3)
 
