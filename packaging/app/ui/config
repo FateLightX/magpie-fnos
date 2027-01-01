@@ -4,7 +4,6 @@
       "title": "magpie",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
-      "microApp": true,
       "port": "",
       "protocol": "",
       "gatewaySocket": "app.sock",

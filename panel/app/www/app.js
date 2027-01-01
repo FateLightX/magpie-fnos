@@ -199,8 +199,7 @@
     var bun = deps.bun || {};
     var binary = deps.binary || {};
 
-    $('panelVersion').textContent = 'v' + (panel.version || '1.0.12');
-    $('panelEntry').textContent = panel.gateway_prefix || '/app/magpie/panel';
+    $('panelVersion').textContent = 'v' + (panel.version || '1.0.13');
 
     var health = magpie.health || 'stopped';
     var pill = $('statusPill');

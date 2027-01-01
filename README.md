@@ -5,11 +5,11 @@
 - 上游项目：https://github.com/yetone/magpie
 - 上游开发者：yetone
 - 发布仓库：https://github.com/FateLightX/magpie-fnos
-- 当前版本：`1.0.12`
+- 当前版本：`1.0.13`
 
 ## 特点
 
-- **fnOS 内嵌面板**：桌面点击「magpie」图标，经 fnOS 统一网关 `app.sock` 打开控制面板（`/app/magpie/panel/`）。
+- **fnOS 内嵌面板**：桌面点击「magpie」图标，经 fnOS 统一网关 `app.sock` 打开控制面板；浏览器直接打开该地址返回 403。
 - **3430 端口直连**：magpie Web 继续监听 `0.0.0.0:3430`，可通过 `http://<NAS 地址>:3430/` 直接访问。
 - **无隐藏 Web 网关**：不注册 `magpie.web`，不启动 `web.sock` 或 `web_proxy.py`。
 - **快速启动**：已有二进制时直接启动 magpie 与控制面板，不再同步等待 GitHub；启动成功后再由后台进程检查/下载更新。
@@ -23,13 +23,13 @@
 
 | 架构 | 文件 |
 |------|------|
-| x86_64 | `magpie-1.0.12-fnos-x86.fpk` |
-| ARM64 | `magpie-1.0.12-fnos-arm64.fpk` |
+| x86_64 | `magpie-1.0.13-fnos-x86.fpk` |
+| ARM64 | `magpie-1.0.13-fnos-arm64.fpk` |
 
 ```bash
-appcenter-cli install-fpk magpie-1.0.12-fnos-x86.fpk
+appcenter-cli install-fpk magpie-1.0.13-fnos-x86.fpk
 # 或 ARM64
-appcenter-cli install-fpk magpie-1.0.12-fnos-arm64.fpk
+appcenter-cli install-fpk magpie-1.0.13-fnos-arm64.fpk
 ```
 
 覆盖升级原 `YUNXI-fi/magpie-fnos` 的 `appname=magpie` 应用，不新增第二个应用：
@@ -54,8 +54,8 @@ bash packaging/build.sh
 脚本只调用 `fnpack 1.2.3` 打包 `packaging/` 并嵌入 `panel/app/` 面板源码，**不下载、不打入 magpie 二进制**。输出：
 
 ```text
-dist/fnos-x86/magpie-1.0.12-fnos-x86.fpk
-dist/fnos-arm64/magpie-1.0.12-fnos-arm64.fpk
+dist/fnos-x86/magpie-1.0.13-fnos-x86.fpk
+dist/fnos-arm64/magpie-1.0.13-fnos-arm64.fpk
 dist/SHA256SUMS
 ```
 
@@ -82,7 +82,7 @@ dist/SHA256SUMS
 packaging/
 ├── build.sh              # 嵌入面板并构建双架构壳包
 ├── VERSION               # 当前应用包版本
-├── manifest              # appname=magpie、3430、bunjs、micro_app、magpie.panel
+├── manifest              # appname=magpie、3430、bunjs、magpie.panel（无 micro_app）
 ├── app/ui/config         # 唯一入口 magpie.panel → /app/magpie/panel/（app.sock）
 ├── app/ui/images/        # magpie 图标
 ├── cmd/main              # 快速启动 magpie/面板；后台更新与缓存；管理 3430 端口与内嵌面板
